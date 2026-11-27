@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "last_verified": "2026-11-20",
+  "last_verified": "2026-11-27",
   "benchmarks": [
     {
       "benchmark_id": "medqa",
@@ -11,7 +11,7 @@
       "access": "public",
       "native_code_system": "none",
       "code_provenance": "AI-assigned condition; deterministic ICD-10-CM lookup",
-      "score_availability": "answer key available; no linked model-result rows",
+      "score_availability": "Recorded per-item model scores are linked for matched questions; coverage varies by release and protocol.",
       "source_url": "https://huggingface.co/datasets/bigbio/med_qa"
     },
     {
@@ -23,7 +23,7 @@
       "access": "public",
       "native_code_system": "none",
       "code_provenance": "AI-assigned condition; deterministic ICD-10-CM lookup",
-      "score_availability": "answer key available; no linked model-result rows",
+      "score_availability": "Recorded per-item model scores are linked for matched questions; coverage varies by release and protocol.",
       "source_url": "https://huggingface.co/datasets/openlifescienceai/medmcqa"
     },
     {
@@ -35,7 +35,7 @@
       "access": "public",
       "native_code_system": "none",
       "code_provenance": "AI-assigned condition; deterministic ICD-10-CM lookup",
-      "score_availability": "reference label available; no linked model-result rows",
+      "score_availability": "Recorded per-item model scores are linked for matched questions; coverage varies by release and protocol.",
       "source_url": "https://huggingface.co/datasets/qiaojin/PubMedQA"
     },
     {
@@ -47,7 +47,7 @@
       "access": "public",
       "native_code_system": "none",
       "code_provenance": "AI-assigned condition; deterministic ICD-10-CM lookup",
-      "score_availability": "answer key available; no linked model-result rows",
+      "score_availability": "Recorded per-item model scores are linked for matched questions; coverage varies by release and protocol.",
       "source_url": "https://huggingface.co/datasets/cais/mmlu"
     },
     {
@@ -59,7 +59,7 @@
       "access": "public mirror; redistribution license unclear",
       "native_code_system": "none",
       "code_provenance": "AI-assigned condition; deterministic ICD-10-CM lookup",
-      "score_availability": "answer key available; no linked model-result rows",
+      "score_availability": "Recorded per-item model scores are linked for matched questions; coverage varies by release and protocol.",
       "source_url": "https://huggingface.co/datasets/mkieffer/Medbullets"
     },
     {
@@ -71,7 +71,7 @@
       "access": "public; examples not republished",
       "native_code_system": "none",
       "code_provenance": "AI-assigned condition; deterministic ICD-10-CM lookup",
-      "score_availability": "rubric available; no linked model-result rows",
+      "score_availability": "Recorded per-item model scores are linked for matched questions; coverage varies by release and protocol.",
       "source_url": "https://huggingface.co/datasets/openai/healthbench"
     },
     {

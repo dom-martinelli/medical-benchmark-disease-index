@@ -1,0 +1,99 @@
+"""Check the published comparison packets, model denominators, and protected test text."""
+import argparse
+import base64
+import gzip
+import hashlib
+import json
+import math
+import re
+from collections import Counter
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+CALL = re.compile(rb'window\.medicalAnswerPacket\("([\w-]+)","([A-Za-z0-9+/=]+)"\);\s*')
+
+
+def load(folder,key):
+    match=CALL.fullmatch((folder/(key+'.js')).read_bytes())
+    assert match and match[1].decode()==key, key
+    raw=gzip.decompress(base64.b64decode(match[2],validate=True))
+    assert key.endswith(hashlib.sha256(raw).hexdigest()[:14]),key
+    return json.loads(raw)
+
+
+def catalog(folder):
+    name=json.loads((folder/'manifest.js').read_text().split('(',1)[1].split(')',1)[0])
+    return load(folder,name)
+
+
+def run(public,local=None):
+    cat=catalog(public)
+    assert cat['edition']=='public'
+    other={b['id']:b for b in catalog(local)['boards']} if local else {}
+    standalone=json.loads((ROOT/'docs/demo/data/explorer.json').read_text())
+    states={i['id'] for i in standalone['items'] if i['ev']=='item_level_results'}
+    stored=pd.read_parquet(ROOT/'data/explorer_evaluations.parquet',columns=['item_id','score','run_id','metric_name'])
+    assert not stored.duplicated(['run_id','item_id','metric_name']).any()
+    assert set(stored.dropna(subset='score').item_id)==states==set(cat['scored'])
+    assert standalone['denominators']['n_scored']==len(states)
+    tally=Counter()
+    forbidden=re.compile(r'(?:[?&](?:token|access_token|api_key)=|gh[pousr]_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{25,})')
+    for b in cat['boards']:
+        data=load(public,b['packet']);rows=data['rows'];models=b['models']
+        assert len(rows)==len(b['items'])==len(data['previews'])==len({r[0] for r in rows})
+        assert len(set(b['items']))==len(rows) and all(m[1]<=10 for m in models)
+        assert [m[1] for m in models]==sorted(m[1] for m in models)
+        if local:
+            dlocal=load(local,other[b['id']]['packet'])
+            assert rows==dlocal['rows'] and models==other[b['id']]['models']
+        labels=cat['registry']
+        if any(labels.get(str(k),[None,[]])[1] for k in b['items']):tally['protocols_with_ICD']+=1
+        sensitive=b['source']=='healthbench' or b['benchmark'].lower()=='medbullets'
+        if sensitive:assert not any(data['previews'])
+        questions=[0]*len(models);weights=[0]*len(models);sums=[0.]*len(models)
+        seen=0
+        for page_num,name in enumerate(data['pages']):
+            page=load(public,name)
+            if local:lpage=load(local,dlocal['pages'][page_num])
+            assert all(u.startswith(('https://','http://')) and not forbidden.search(u) for u in page['u'])
+            for offset,item in enumerate(page['items']):
+                q,opt,ref,_,answers,*_=item;i=seen;seen+=1
+                if sensitive:assert not any([q,opt,ref]),b['id']
+                tally['protocol_question_positions']+=1;tally['positions_with_public_prompt']+=bool(q)
+                if local:
+                    other_answers=lpage['items'][offset][4]
+                    assert set(answers)==set(other_answers)
+                    tally['positions_with_local_prompt']+=bool(lpage['items'][offset][0])
+                for j in range(len(models)):
+                    key=str(j);attempts=answers.get(key,[])
+                    if local:
+                        counterpart=other_answers.get(key,[])
+                        assert [(x[0],x[3],x[6]) for x in attempts]==[(x[0],x[3],x[6]) for x in counterpart]
+                    if b['source']=='healthbench':assert all(x[1] is None and x[2] is None for x in attempts)
+                    if b['benchmark'].lower()=='medbullets':assert all(len(str(x[k] or ''))<=12 for x in attempts for k in (1,2))
+                    grades=[a[3] for a in attempts if a[3] is not None]
+                    target=rows[i][2][j]
+                    assert (target is None)==(not grades)
+                    if grades:assert math.isclose(sum(grades)/len(grades),target,abs_tol=1e-11),(b['id'],rows[i][0],j)
+                    if b['unit']=='preference':assert len(grades)==rows[i][3][j]
+                    if grades and (rows[i][1] or b['unit']=='preference'):
+                        weight=len(grades) if b['unit']=='preference' else 1
+                        sums[j]+=weight*target;weights[j]+=weight;questions[j]+=1
+                    tally['attempt_records']+=len(attempts)
+                    tally['public_answer_or_choice']+=sum(bool(x[1] or x[2]) for x in attempts)
+                    if local:tally['local_recorded_answers']+=sum(bool(x[1]) for x in counterpart)
+        assert seen==len(rows)
+        for j,m in enumerate(models):
+            assert weights[j]==m[3] and math.isclose(sums[j]/weights[j],m[2],abs_tol=1e-10),(b['id'],m[0])
+        tally['boards']+=1;tally['ranked_entries']+=len(models)
+    print(json.dumps(dict(tally),indent=2))
+    print(f"{len(stored):,} linked model-item scores on {len(states):,} distinct index items.")
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--local',type=Path,help='also verify score and attempt identity against the full local comparison packets')
+    args=parser.parse_args()
+    run(ROOT/'docs/demo/compare-data',args.local)

@@ -178,8 +178,10 @@ def filter_rows(
     handle = tempfile.NamedTemporaryFile(prefix="benchmark-index-", suffix=".csv", delete=False)
     handle.close()
     table.to_csv(handle.name, index=False)
+    n_scored = table["evaluation_availability"].eq("item_level_results").sum()
+    n_validated = ITEMS.loc[ITEMS.item_id.isin(table.item_id), "label_validated"].astype(bool).sum()
     summary = (
-        f"n_indexed = {len(table):,} · n_scored = 0 · n_label_validated = 0 · "
+        f"n_indexed = {len(table):,} · n_scored = {n_scored:,} · n_label_validated = {n_validated:,} · "
         f"{len(rows):,} matching item-condition rows"
     )
     return table, chart, handle.name, summary

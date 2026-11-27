@@ -20,13 +20,13 @@ The explorer reports three explicit denominators:
 - `n_scored`: items with reusable item-level model-result rows;
 - `n_label_validated`: items whose disease labels were independently human-validated.
 
-The current public release has no attached item-level model-result rows and no independent human label-validation rows, so the latter two denominators are zero. Answer keys and rubrics make many items evaluable, but they are not the same as completed model runs.
+The public explorer links recorded model scores to index questions by identity. Its model-answers view lists all qualifying protocols and recalculates scores from the matching questions in each protocol. Human validation is reported separately.
 
 The benchmark catalog distinguishes fully indexed sources from candidates. MedHELM MIMIC-IV Billing Code, MIMIC-IV-Ext CDS, and MIMIC-IV-Ext MedicalBench are cataloged as candidates only. Their credentialed source data are not republished.
 
 ## Rebuild the public explorer data
 
-The rebuild script pins LiveClin to a verified dataset revision, adds its 6,605 MCQs, applies the source harmonization rules, creates an empty-but-typed evaluation-results table, and regenerates the browser JSON:
+The rebuild script pins LiveClin to a verified dataset revision, adds its 6,605 MCQs, applies the source harmonization rules, attaches available item-level results from data/explorer_evaluations.parquet, and regenerates the browser JSON:
 
 ```bash
 python scripts/rebuild_public_explorer.py
@@ -39,6 +39,8 @@ Configuration is in `config/source_harmonization.json`, `config/benchmark_catalo
 - **Step-by-step GitHub Pages tutorial:** https://dom-martinelli.github.io/medical-benchmark-disease-index/
 - **Browser-only explorer:** https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/
 - **Gradio Space:** https://huggingface.co/spaces/dmartinelli/medical-benchmark-disease-index
+
+[Compare recorded answers and filter model performance by disease](https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/?view=evidence). The [comparison data guide](docs/demo/comparison-data.md) describes the archive inputs, ICD assignment, public text availability, denominators, and rebuild command.
 
 Prepared examples:
 

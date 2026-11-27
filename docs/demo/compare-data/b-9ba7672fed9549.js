@@ -1,0 +1,1 @@
+window.medicalAnswerPacket("b-9ba7672fed9549","H4sIAAAAAAAA/6tWKsovL1ayio5WKkvMyUxJLMnMz4sPyEgsyk1Mrow3tFTSMdSJNtQz0KECjtXJK83JidXBbpeRGf3sMqaBVbE6SgWJ6amgwFRK1LUwMLFMS7EwSDQ2tUw2VYJKBmdWpSpZmZkAlRallmWmgoNeSUkHjGJrAVddWbaOAQAA");

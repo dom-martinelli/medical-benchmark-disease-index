@@ -179,6 +179,8 @@ def choose_primary_model(allow_paid: bool = False, allow_pull: bool = True) -> t
             except Exception as exc:
                 append_log("Ollama detection warning", f"Model `{preferred}`: {type(exc).__name__}: {exc}")
 
+    if os.getenv("BENCHMARK_INDEX_LOCAL_ONLY") == "1":
+        raise RuntimeError("The selected Ollama model is unavailable in this local-only workspace.")
     key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
     paid_flag = os.getenv("GEMINI_PAID") == "1"
     if key and not paid_flag:

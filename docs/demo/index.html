@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Medical benchmark disease index</title>
+  <link rel="stylesheet" href="compare.css">
   <style>
     :root { color-scheme:light; --ink:#17313a; --muted:#60717a; --teal:#176b87; --dark:#123f4b; --line:#d9e4e7; --bg:#f4f8f9; --green:#edf8f1; }
     * { box-sizing:border-box; }
@@ -53,12 +54,12 @@
     <p>Explore which conditions medical AI benchmarks cover, how each item is structured, and whether reusable item-level model evidence is actually available.</p>
     <div class="tabs" role="tablist" aria-label="Explorer sections">
       <button class="tab active" data-view="content">Content index</button>
-      <button class="tab" data-view="evidence">Evaluation evidence</button>
+      <button class="tab" data-view="evidence">Model answers &amp; performance</button>
       <button class="tab" data-view="catalog">Benchmark catalog</button>
     </div>
   </header>
 
-  <section class="panel">
+  <section class="panel" id="content-totals">
     <div class="architecture">
       <div class="layer"><small>Layer A</small><h3>Clinical content index</h3><div>Item → condition → disease code → condition role → task and setting</div></div>
       <div class="layer"><small>Layer B</small><h3>Evaluation evidence</h3><div>Model version → run → item result → scorer → provenance</div></div>
@@ -85,7 +86,7 @@
         <label>ICD chapter<select id="chapter" multiple></select></label>
         <label>Condition role<select id="role" multiple></select></label>
       </div>
-      <div class="actions"><button class="primary" id="apply">Apply filters</button><button id="clear">Clear filters</button><button id="download">Download filtered CSV</button></div>
+      <div class="actions"><button class="primary" id="apply">Apply filters</button><button id="clear">Clear filters</button><button id="download">Download filtered CSV</button><button id="compareSlice">Compare models on these questions</button></div>
       <div id="summary">Loading explorer data…</div>
       <div class="note">Task, setting, and response attributes for older benchmarks are source-level harmonization rules. Disease labels for those items were assigned by an AI model. LiveClin contributes native case-level ICD-10 labels, shown with the distinct role <code>case_diagnosis</code>.</div>
     </section>
@@ -94,17 +95,8 @@
   </div>
 
   <div id="evidence" class="view" hidden>
-    <section class="panel">
-      <h2>Evaluation evidence is separate from content coverage</h2>
-      <div class="callout" id="evidenceNote">Loading…</div>
-      <p>A benchmark item can be indexed even when no model output is available. The explorer records these states rather than converting a whole-benchmark leaderboard score into a disease-specific score.</p>
-      <div class="architecture">
-        <div class="layer"><small>State 1</small><h3>Item-level results</h3><div>Disease-stratified scores can be calculated from stored outputs or item scores.</div></div>
-        <div class="layer"><small>State 2</small><h3>Aggregate only</h3><div>A whole-benchmark score exists, but it cannot be disaggregated by disease.</div></div>
-        <div class="layer"><small>State 3</small><h3>Evaluable, not run</h3><div>An answer key or rubric exists, but no reusable item-level result is attached.</div></div>
-      </div>
-    </section>
-    <section class="panel"><h2>Current evaluation availability by benchmark</h2><div id="evidenceTable" class="loading">Loading…</div></section>
+    <section class="panel" id="comparison"></section>
+    <section class="panel"><details style="max-width:none"><summary>Linked score coverage in the content index</summary><p id="evidenceNote"></p><div id="evidenceTable"></div></details></section>
   </div>
 
   <div id="catalog" class="view" hidden>
@@ -116,6 +108,7 @@
   </div>
 </main>
 
+<script src="compare.js"></script>
 <script>
 const COLORS=["#176b87","#e07a5f","#3d9970","#8f6bb3","#d4a72c","#6c8ebf","#c45a87","#447a67","#b56d45","#536d9b","#996b56"];
 const MAX_RENDERED=300; let DATA=null,current=[],ITEM_FILTER="";
@@ -148,8 +141,8 @@ function filterData(){
 }
 function render(){
   const rowCount=current.reduce((n,item)=>n+item.matched.length,0),validated=current.filter(item=>item.lv).length;
-  $("nIndexed").textContent=current.length.toLocaleString(); $("nScored").textContent="0"; $("nValidated").textContent=validated.toLocaleString();
-  $("summary").textContent=`${current.length.toLocaleString()} matching items · ${rowCount.toLocaleString()} matching item-condition rows · 0 attached item-level model results`;
+  $("nIndexed").textContent=current.length.toLocaleString(); const scored=current.filter(item=>item.ev==="item_level_results").length; $("nScored").textContent=scored.toLocaleString();$("compareSlice").disabled=!scored; $("nValidated").textContent=validated.toLocaleString();
+  $("summary").textContent=`${current.length.toLocaleString()} matching items · ${rowCount.toLocaleString()} matching item-condition rows · ${scored.toLocaleString()} distinct questions with linked model scores`;
   renderChart(); renderTable();
 }
 function renderChart(){
@@ -175,7 +168,7 @@ function renderTable(){
     const options=optionEntries.length?`<details><summary>Show answer options</summary><ol class="answer-options">${optionEntries.map(([key,value])=>{const isExpected=String(key)===String(item.k),status=isExpected?"expected":"incorrect",flagged=(item.w&&item.w[key])||[],flagBadge=flagged.length?`<span class="badge flagged">wrong-option condition: ${esc(flagged.join(", "))}</span>`:"";return `<li class="${status}"><strong>${esc(key)}.</strong> ${esc(value)} <span class="badge ${status}">${isExpected?"expected":"incorrect"}</span>${flagBadge}</li>`;}).join("")}</ol></details>`:`<span class="note">Options unavailable or withheld.</span>`;
     const pills=(values,cls="")=>values.map(v=>`<span class="pill ${cls}">${esc(v)}</span>`).join(" ");
     const attributes=pills([item.t,item.g,item.u,item.f])+(item.stage?`<div class="note">Native stage: ${esc(item.stage)}</div>`:"")+`<div class="note">${esc(item.hp)}</div>`;
-    const evalInfo=`<span class="pill warm">${esc(stateLabel(item.ev))}</span><div class="note">${esc(item.e)} · ${esc(item.ref)}</div>`;
+    const evalInfo=`<span class="pill warm">${esc(stateLabel(item.ev))}</span>${item.ev==="item_level_results"?'<button type="button" class="compare-one" data-index-item="'+esc(item.id)+'">Compare model answers</button>':""}<div class="note">${esc(item.e)} · ${esc(item.ref)}</div>`;
     return `<tr><td>${esc(item.id)}</td><td>${esc(item.s)}</td><td>${attributes}</td><td>${question}</td><td>${esc(item.a)}</td><td>${options}</td><td>${pills(conditions)}</td><td>${pills(codes,"green")}<div class="note">${esc(provenance.join("; "))}</div></td><td>${evalInfo}<div class="note">${esc(item.n)}</div></td></tr>`;
   }).join("");
   $("table").className=""; $("table").innerHTML=`${more}<div class="table-wrap"><table><thead><tr><th>Item ID</th><th>Benchmark</th><th>Task & setting</th><th>Item</th><th>Expected answer</th><th>Answer options</th><th>Conditions</th><th>Codes & provenance</th><th>Evaluation</th></tr></thead><tbody>${body}</tbody></table></div>`;
@@ -183,8 +176,8 @@ function renderTable(){
 function renderEvidence(){
   $("evidenceNote").textContent=DATA.evaluation_note; const bySource=new Map();
   for(const item of DATA.items){const key=`${item.s}\u0000${item.ev}`;bySource.set(key,(bySource.get(key)||0)+1);}
-  const rows=[...bySource].map(([key,count])=>{const [source,state]=key.split("\u0000");return `<tr><td>${esc(source)}</td><td>${count.toLocaleString()}</td><td>${esc(stateLabel(state))}</td><td>0</td><td>Coverage and evaluability only</td></tr>`;}).join("");
-  $("evidenceTable").className=""; $("evidenceTable").innerHTML=`<div class="table-wrap"><table><thead><tr><th>Benchmark</th><th>Indexed items</th><th>Available reference</th><th>Attached scored items</th><th>Permitted use now</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const rows=[...bySource].map(([key,count])=>{const [source,state]=key.split("\u0000");return `<tr><td>${esc(source)}</td><td>${count.toLocaleString()}</td><td>${esc(stateLabel(state))}</td><td>${state==="item_level_results"?count.toLocaleString():"0"}</td></tr>`;}).join("");
+  $("evidenceTable").className=""; $("evidenceTable").innerHTML=`<div class="table-wrap"><table><thead><tr><th>Index benchmark</th><th>Indexed questions in this state</th><th>Evaluation availability</th><th>Linked scored questions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function renderCatalog(){
   const rows=DATA.catalog.map(entry=>{const candidate=entry.ingestion_status.startsWith("candidate"),statusClass=candidate?"status-candidate":"status-indexed";return `<tr><td>${esc(entry.benchmark_name)}</td><td>${esc(entry.family)}</td><td>${Number(entry.item_count).toLocaleString()}</td><td class="${statusClass}">${esc(entry.ingestion_status)}</td><td>${esc(entry.access)}</td><td>${esc(entry.native_code_system)}</td><td>${esc(entry.code_provenance)}</td><td>${esc(entry.score_availability)}</td><td><a href="${esc(entry.source_url)}" target="_blank" rel="noopener">Source</a></td></tr>`;}).join("");
@@ -199,20 +192,55 @@ function downloadCsv(){
   }
   const url=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="medical-benchmark-harmonized-filter.csv";a.click();URL.revokeObjectURL(url);
 }
-function switchView(id){for(const view of document.querySelectorAll(".view"))view.hidden=view.id!==id;for(const tab of document.querySelectorAll(".tab"))tab.classList.toggle("active",tab.dataset.view===id);}
+let comparison;
+const contentFields=["source","task","setting","format","evaluation","category","chapter","role"];
+function openComparison(){
+  if(!comparison){const p=new URLSearchParams(location.search);comparison=window.MedicalAnswerBrowser.mount($("comparison"),"compare-data/",{view:"evidence",board:p.get("board"),item:p.get("nativeItem")});}
+  return comparison;
+}
+function switchView(id){
+  for(const view of document.querySelectorAll(".view"))view.hidden=view.id!==id;
+  for(const tab of document.querySelectorAll(".tab")){tab.classList.toggle("active",tab.dataset.view===id);tab.setAttribute("aria-selected",String(tab.dataset.view===id));}
+  $("content-totals").hidden=id==="evidence";
+  const u=new URL(location.href);if(id==="content")u.searchParams.delete("view");else u.searchParams.set("view",id);
+  history.replaceState(null,"",u);
+  if(id==="evidence")openComparison();
+}
+function contentScope(item,restore=false){
+  if(!DATA)return;
+  const matches=item?DATA.items.filter(x=>x.id===item):current;
+  const ids=matches.filter(x=>x.ev==="item_level_results").map(x=>x.id);
+  if(!restore){
+    const u=new URL(location.href);u.searchParams.delete("scopeItem");u.searchParams.delete("contentSlice");
+    if(item)u.searchParams.set("scopeItem",item);else u.searchParams.set("contentSlice","1");
+    if($("query").value)u.searchParams.set("q",$("query").value);else u.searchParams.delete("q");
+    for(const field of contentFields){const vals=Array.from(selected(field));u.searchParams.delete("filter_"+field);u.searchParams.delete(field);for(const val of vals)u.searchParams.append("filter_"+field,val);}
+    for(const field of ["board","nativeItem","icd","specialty","editionRelease","chapterFilter","publisherSpecialty","conditionRole"])u.searchParams.delete(field);
+    history.replaceState(null,"",u);
+  }
+  switchView("evidence");
+  comparison.applyScope(ids,item||matches.length.toLocaleString()+" matching indexed questions",restore);
+  if(!restore)$("comparison").scrollIntoView({block:"start"});
+}
 async function init(){
   try{
     DATA=await(await fetch("data/explorer.json")).json();
     fillSelect("source",DATA.options.sources);fillSelect("task",DATA.options.tasks);fillSelect("setting",DATA.options.settings);fillSelect("format",DATA.options.formats);fillSelect("evaluation",DATA.options.evaluation_states,stateLabel);fillSelect("category",DATA.options.categories);fillSelect("chapter",DATA.options.chapters);fillSelect("role",DATA.options.roles);
     const params=new URLSearchParams(window.location.search);ITEM_FILTER=params.get("item")||"";$("query").value=params.get("q")||"";
-    for(const id of ["source","task","setting","format","evaluation","category","chapter","role"]){const selectedValues=new Set((params.get(id)||"").split(",").filter(Boolean));for(const option of $(id).options)option.selected=selectedValues.has(option.value);}
+    for(const id of ["source","task","setting","format","evaluation","category","chapter","role"]){const saved=params.getAll("filter_"+id); const selectedValues=new Set(saved.length?saved:(params.get(id)||"").split(",").filter(Boolean));for(const option of $(id).options)option.selected=selectedValues.has(option.value);}
     renderEvidence();renderCatalog();filterData();
-    requestAnimationFrame(()=>{if(params.get("expand")==="answers")document.querySelector("#table tbody tr:first-child td:nth-child(6) details")?.setAttribute("open","");if(params.get("expand")==="question")document.querySelector("#table tbody tr:first-child td:nth-child(4) details")?.setAttribute("open","");if(params.get("focus")==="results")$("table").scrollIntoView({block:"start"});});
+    if(params.get("view")==="evidence"&&(params.has("scopeItem")||params.has("contentSlice")))contentScope(params.get("scopeItem"),true);
+    requestAnimationFrame(()=>{if(params.get("expand")==="answers")document.querySelector("#table tbody tr:first-child td:nth-child(6) details")?.setAttribute("open","");if(params.get("expand")==="question")document.querySelector("#table tbody tr:first-child td:nth-child(4) details")?.setAttribute("open","");if(params.get("focus")==="results"&&params.get("view")!=="evidence")$("table").scrollIntoView({block:"start"});});
   }catch(error){$("summary").textContent="The explorer data could not be loaded.";$("table").textContent=error.message;}
 }
 for(const tab of document.querySelectorAll(".tab"))tab.addEventListener("click",()=>switchView(tab.dataset.view));
 $("apply").addEventListener("click",filterData);$("query").addEventListener("keydown",e=>{if(e.key==="Enter")filterData();});
 $("clear").addEventListener("click",()=>{$("query").value="";for(const id of ["source","task","setting","format","evaluation","category","chapter","role"])for(const option of $(id).options)option.selected=false;ITEM_FILTER="";filterData();});
-$("download").addEventListener("click",downloadCsv);init();
+$("compareSlice").addEventListener("click",()=>contentScope(null));
+$("table").addEventListener("click",e=>{const b=e.target.closest("[data-index-item]");if(b)contentScope(b.dataset.indexItem);});
+$("download").addEventListener("click",downloadCsv);
+const firstView=new URLSearchParams(location.search).get("view");
+if(firstView==="evidence"||firstView==="catalog")switchView(firstView);
+init();
 </script>
 </body></html>

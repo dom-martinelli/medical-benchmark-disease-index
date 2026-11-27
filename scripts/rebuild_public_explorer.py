@@ -227,14 +227,15 @@ def _static_payload(items: pd.DataFrame, coded: pd.DataFrame, catalog: dict) -> 
         })
     indexed = len(payload_items)
     validated = int(items["label_validated"].astype(bool).sum())
+    scored = int(items["evaluation_availability"].eq("item_level_results").sum())
     return {
-        "schema_version": "2.0",
+        "schema_version": "2.1",
         "generated_from": {
             "liveclin_revision": LIVECLIN_REVISION,
             "catalog_verified": catalog["last_verified"],
         },
-        "denominators": {"n_indexed": indexed, "n_scored": 0, "n_label_validated": validated},
-        "evaluation_note": "No reusable item-level model-result rows are attached yet. Coverage and evaluability are shown separately from performance.",
+        "denominators": {"n_indexed": indexed, "n_scored": scored, "n_label_validated": validated},
+        "evaluation_note": "Recorded results are linked by question identity and evaluation protocol. Open a leaderboard to inspect the model answers and its disease-filtered scores.",
         "catalog": catalog["benchmarks"],
         "items": payload_items,
         "options": {
@@ -283,9 +284,16 @@ def main() -> None:
     coded = coded.sort_values(
         ["_source_order", "item_id", "role", "condition_name"]
     ).drop(columns="_source_order").reset_index(drop=True)
+    evaluation_file = DATA / "explorer_evaluations.parquet"
+    if not evaluation_file.exists():
+        _write_empty_evaluations()
+    scores = pd.read_parquet(evaluation_file, columns=["item_id", "score"]).dropna(subset=["score"])
+    unknown = set(scores["item_id"]) - set(items["item_id"])
+    if unknown:
+        raise ValueError(f"{len(unknown)} scored items are missing from the public index")
+    items.loc[items["item_id"].isin(scores["item_id"]), "evaluation_availability"] = "item_level_results"
     items.to_parquet(DATA / "explorer_items.parquet", index=False)
     coded.to_parquet(DATA / "explorer_coded.parquet", index=False)
-    _write_empty_evaluations()
     payload = _static_payload(items, coded, catalog)
     STATIC_DATA.parent.mkdir(parents=True, exist_ok=True)
     STATIC_DATA.write_text(
@@ -293,7 +301,7 @@ def main() -> None:
     )
     print(
         f"Wrote {len(items):,} indexed items, {len(coded):,} item-condition rows, "
-        f"{len(catalog['benchmarks']):,} catalog entries, and 0 scored result rows."
+        f"{len(catalog['benchmarks']):,} catalog entries, and {len(scores):,} linked model-item scores."
     )
 
 

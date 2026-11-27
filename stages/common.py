@@ -11,13 +11,14 @@ from typing import Any, Iterable
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data"
+WORKSPACE = Path(os.environ.get("BENCHMARK_INDEX_WORKSPACE", ROOT)).expanduser().resolve()
+DATA = WORKSPACE / "data"
 CHECKPOINTS = DATA / "checkpoints"
 PROMPTS = ROOT / "prompts"
-REVIEW = ROOT / "review"
-REPORT = ROOT / "report"
+REVIEW = WORKSPACE / "review"
+REPORT = WORKSPACE / "report"
 FIGURES = REPORT / "figures"
-RUN_LOG = ROOT / "run_log.md"
+RUN_LOG = WORKSPACE / "run_log.md"
 
 
 def ensure_dirs() -> None:

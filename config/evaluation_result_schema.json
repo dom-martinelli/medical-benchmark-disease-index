@@ -1,11 +1,15 @@
 {
   "schema_version": "1.0",
-  "description": "Reusable item-level model evidence. The public release currently contains no linked model-result rows.",
-  "primary_key": ["run_id", "item_id", "metric_name"],
+  "description": "Scored model and native question within an evaluation protocol, linked to a public index item. Repeated scored attempts are averaged within the question.",
+  "primary_key": [
+    "run_id",
+    "item_id",
+    "metric_name"
+  ],
   "fields": {
     "run_id": "stable evaluation-run identifier",
     "model_id": "model family or provider identifier",
-    "model_version": "exact evaluated version",
+    "model_version": "separate version if supplied; model_id preserves the released identifier",
     "benchmark_id": "benchmark catalog identifier",
     "item_id": "stable index item identifier",
     "scorer": "scorer or rubric implementation",
@@ -15,6 +19,11 @@
     "result_provenance": "source of the output or score",
     "source_url": "public provenance URL when available",
     "evaluation_date": "date of the run",
-    "availability_state": "item_level_results, aggregate_only, evaluable_not_run, or coverage_only"
+    "availability_state": "item_level_results, aggregate_only, evaluable_not_run, or coverage_only",
+    "figure_id": "leaderboard protocol identifier",
+    "native_item_id": "publisher or archive item identifier within this benchmark",
+    "n_scored_attempts": "number of scored attempts or preference judgments",
+    "in_shared_cohort": "eligible for the matched-question leaderboard mean; pairwise protocols use judgment counts",
+    "source_locator": "location of the first scored attempt in source_url; the browser retains each available attempt locator"
   }
 }
