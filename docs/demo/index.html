@@ -96,7 +96,7 @@
 
   <div id="evidence" class="view" hidden>
     <section class="panel" id="comparison"></section>
-    <section class="panel"><details style="max-width:none"><summary>Linked score coverage in the content index</summary><p id="evidenceNote"></p><div id="evidenceTable"></div></details></section>
+    <section class="panel"><details id="coverageDetails" style="max-width:none"><summary>Linked score coverage in the content index</summary><p id="evidenceNote">Loading index coverage…</p><div id="evidenceTable"></div></details></section>
   </div>
 
   <div id="catalog" class="view" hidden>
@@ -192,7 +192,8 @@ function downloadCsv(){
   }
   const url=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="medical-benchmark-harmonized-filter.csv";a.click();URL.revokeObjectURL(url);
 }
-let comparison;
+let comparison,contentLoad;
+function loadContent(){return contentLoad??=init();}
 const contentFields=["source","task","setting","format","evaluation","category","chapter","role"];
 function openComparison(){
   if(!comparison){const p=new URLSearchParams(location.search);comparison=window.MedicalAnswerBrowser.mount($("comparison"),"compare-data/",{view:"evidence",board:p.get("board"),item:p.get("nativeItem")});}
@@ -204,7 +205,7 @@ function switchView(id){
   $("content-totals").hidden=id==="evidence";
   const u=new URL(location.href);if(id==="content")u.searchParams.delete("view");else u.searchParams.set("view",id);
   history.replaceState(null,"",u);
-  if(id==="evidence")openComparison();
+  if(id==="evidence")openComparison();else loadContent();
 }
 function contentScope(item,restore=false){
   if(!DATA)return;
@@ -231,7 +232,7 @@ async function init(){
     renderEvidence();renderCatalog();filterData();
     if(params.get("view")==="evidence"&&(params.has("scopeItem")||params.has("contentSlice")))contentScope(params.get("scopeItem"),true);
     requestAnimationFrame(()=>{if(params.get("expand")==="answers")document.querySelector("#table tbody tr:first-child td:nth-child(6) details")?.setAttribute("open","");if(params.get("expand")==="question")document.querySelector("#table tbody tr:first-child td:nth-child(4) details")?.setAttribute("open","");if(params.get("focus")==="results"&&params.get("view")!=="evidence")$("table").scrollIntoView({block:"start"});});
-  }catch(error){$("summary").textContent="The explorer data could not be loaded.";$("table").textContent=error.message;}
+  }catch(error){$("summary").textContent=$("evidenceNote").textContent="The explorer data could not be loaded.";$("table").textContent=error.message;contentLoad=null;}
 }
 for(const tab of document.querySelectorAll(".tab"))tab.addEventListener("click",()=>switchView(tab.dataset.view));
 $("apply").addEventListener("click",filterData);$("query").addEventListener("keydown",e=>{if(e.key==="Enter")filterData();});
@@ -239,8 +240,9 @@ $("clear").addEventListener("click",()=>{$("query").value="";for(const id of ["s
 $("compareSlice").addEventListener("click",()=>contentScope(null));
 $("table").addEventListener("click",e=>{const b=e.target.closest("[data-index-item]");if(b)contentScope(b.dataset.indexItem);});
 $("download").addEventListener("click",downloadCsv);
-const firstView=new URLSearchParams(location.search).get("view");
+$("coverageDetails").addEventListener("toggle",()=>{if($("coverageDetails").open)loadContent();});
+const initialParams=new URLSearchParams(location.search),firstView=initialParams.get("view");
 if(firstView==="evidence"||firstView==="catalog")switchView(firstView);
-init();
+if(firstView!=="evidence"||initialParams.has("scopeItem")||initialParams.has("contentSlice"))loadContent();
 </script>
 </body></html>

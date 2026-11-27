@@ -237,18 +237,19 @@
       models.forEach(m=>{const th=el('th');th.scope='col';th.append(el('span','cmp-rank','Rank '+m[1]),document.createTextNode(m[0]));head.append(th);});
       const lines=['Item score','Recorded answer','Attempts & source'].map(label=>{const tr=body.insertRow(),th=el('th','cmp-row-label',label);th.scope='row';tr.append(th);return tr;});
       models.forEach((m,j)=>{
-        const arr=records[j]||[],rep=arr.find(r=>r[1])||arr.find(r=>r[2])||arr[0];
+        const arr=records[j]||[];
+        const rep=arr.find(r=>r[3]!==null&&r[1])||arr.find(r=>r[3]!==null&&r[2])||arr.find(r=>r[1]||r[2])||arr[0];
         const s=lines[0].insertCell(),ng=arr.filter(r=>r[3]!==null).length;
         const value=row[2][j],binary=ng===1&&(value===0||value===1)&&/accuracy|exact[ _-]match|correctness/i.test(board.metric);
         s.append(el('span','cmp-score',binary?(value===1?'Correct · 1':'Incorrect · 0'):fmt(value,board)));
-        if(ng>1)s.append(el('div','cmp-thin',human(ng)+(board.unit==='preference'?' judgments':' scored attempts')));
+        if(ng>1)s.append(el('div','cmp-thin','Mean of '+human(ng)+(board.unit==='preference'?' judgments':' scored attempts')));
         const out=lines[1].insertCell(),traces=lines[2].insertCell();
         if(!rep){out.textContent='No recorded attempt';traces.textContent='—';return;}
         if(rep[1])out.append(el('div','cmp-record',asText(rep[1])));
         else out.append(el('span','cmp-thin',rep[4]==='source_only'?'Full response at the source':rep[4]==='redacted'?'Response redacted':'Response unavailable'));
         if(rep[4]==='choice_only')out.append(el('div','cmp-thin','Recorded choice'));
         if(rep[2]&&rep[2]!==rep[1])out.append(el('div','cmp-record','Parsed prediction · '+asText(rep[2])));
-        if(arr.length>1)out.append(el('div','cmp-thin','Showing attempt '+(arr.indexOf(rep)+1)+' of '+arr.length));
+        if(arr.length>1)out.append(el('div','cmp-thin','Attempt '+(arr.indexOf(rep)+1)+' of '+arr.length+' · '+scoredText(rep)));
         arr.forEach((r,k)=>traces.append(attemptDetails(r,urls,k)));
       });
       const wrap=el('div','cmp-table-scroll');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Recorded model answers, scroll horizontally for more models');wrap.append(t);return wrap;
