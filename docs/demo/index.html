@@ -102,13 +102,13 @@
   <div id="catalog" class="view" hidden>
     <section class="panel">
       <h2>Benchmarks included or under consideration</h2>
-      <p class="note">“Indexed” means item rows are in this public explorer. “Candidate” means the source was audited at catalog level but its item files have not been added. Credentialed MIMIC-derived data are never republished here.</p>
+      <p class="note">Indexed counts include questions awaiting condition labels. Excluded rows give the reason. A question can belong to a pooled benchmark and a subject benchmark.</p>
       <div id="catalogTable" class="loading">Loading…</div>
     </section>
   </div>
 </main>
 
-<script src="compare.js?v=5e052916cf77"></script>
+<script src="compare.js?v=f12e60092715"></script>
 <script>
 const COLORS=["#176b87","#e07a5f","#3d9970","#8f6bb3","#d4a72c","#6c8ebf","#c45a87","#447a67","#b56d45","#536d9b","#996b56"];
 const MAX_RENDERED=300; let DATA=null,current=[],ITEM_FILTER="";
@@ -116,7 +116,7 @@ const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
 const selected=id=>new Set([...$(id).selectedOptions].map(o=>o.value));
 const unique=values=>[...new Set(values.filter(Boolean))];
-const stateLabel=value=>({answer_key_available_not_scored:"Answer key available; not scored",rubric_available_not_scored:"Rubric available; not scored",item_level_results:"Item-level results available",aggregate_only:"Aggregate score only",coverage_only:"Coverage only"}[value]||value);
+const stateLabel=value=>({answer_key_available_not_scored:"Answer key available; not scored",rubric_available_not_scored:"Rubric available; not scored",item_level_results:"Item-level results available",aggregate_only:"Aggregate score only",coverage_only:"Coverage only",reference_available:"Reference available",no_item_reference:"No recorded reference"}[value]||value);
 
 function fillSelect(id,values,labeler=x=>x){$(id).innerHTML=values.map(v=>`<option value="${esc(v)}">${esc(labeler(v))}</option>`).join("");}
 function rowMatches(row,query,categories,chapters,roles){
@@ -133,9 +133,9 @@ function filterData(){
   current=[];
   for(const item of DATA.items){
     if(ITEM_FILTER&&item.id!==ITEM_FILTER)continue;
-    if(sources.size&&!sources.has(item.s))continue; if(tasks.size&&!tasks.has(item.t))continue; if(settings.size&&!settings.has(item.g))continue;
+    if(sources.size&&!(item.bm||[item.s]).some(s=>sources.has(s)))continue; if(tasks.size&&!tasks.has(item.t))continue; if(settings.size&&!settings.has(item.g))continue;
     if(formats.size&&!formats.has(item.f))continue; if(evaluations.size&&!evaluations.has(item.ev))continue;
-    const rows=item.r.filter(row=>rowMatches(row,query,categories,chapters,roles)); if(rows.length)current.push({...item,matched:rows});
+    const rows=item.r.filter(row=>rowMatches(row,query,categories,chapters,roles)); if(rows.length||(!query&&!categories.size&&!chapters.size&&!roles.size))current.push({...item,matched:rows});
   }
   render();
 }
@@ -163,13 +163,15 @@ function renderTable(){
     const conditions=unique(item.matched.map(r=>r[0]?`${r[0]} [${r[1]}]`:`[${r[2]}]`));
     const codes=unique(item.matched.map(r=>r[3]==="unmatched"?"unmatched":`${r[3]} (${r[6]||"code system unknown"})`));
     const provenance=unique(item.matched.map(r=>`${r[7]} · ${r[8]} · ${r[9]}`));
-    const question=`<details><summary>Show item</summary><p>${esc(item.q).replaceAll("\n","<br>")}</p></details>`;
+    const source=item.url?`<a href="${esc(item.url)}" target="_blank" rel="noopener">Question source</a>`:"";
+    const resolver=item.s==="HealthBench"?'<a href="../#healthbench">Resolve this HealthBench ID</a>':"";
+    const question=(item.q?`<details><summary>Show item</summary><p>${esc(item.q).replaceAll("\n","<br>")}</p></details>`:`<span class="note">${esc(item.n)}</span>`)+source+(resolver?"<br>"+resolver:"")+(item.img?'<div class="note">May require a source image</div>':"");
     const optionEntries=Object.entries(item.o||{});
-    const options=optionEntries.length?`<details><summary>Show answer options</summary><ol class="answer-options">${optionEntries.map(([key,value])=>{const isExpected=String(key)===String(item.k),status=isExpected?"expected":"incorrect",flagged=(item.w&&item.w[key])||[],flagBadge=flagged.length?`<span class="badge flagged">wrong-option condition: ${esc(flagged.join(", "))}</span>`:"";return `<li class="${status}"><strong>${esc(key)}.</strong> ${esc(value)} <span class="badge ${status}">${isExpected?"expected":"incorrect"}</span>${flagBadge}</li>`;}).join("")}</ol></details>`:`<span class="note">Options unavailable or withheld.</span>`;
+    const options=optionEntries.length?`<details><summary>Show answer options</summary><ol class="answer-options">${optionEntries.map(([key,value])=>{const isExpected=String(key)===String(item.k),status=item.k?(isExpected?"expected":"incorrect"):"",flagged=(item.w&&item.w[key])||[],flagBadge=flagged.length?`<span class="badge flagged">wrong-option condition: ${esc(flagged.join(", "))}</span>`:"";return `<li class="${status}"><strong>${esc(key)}.</strong> ${esc(value)} <span class="badge ${status}">${status}</span>${flagBadge}</li>`;}).join("")}</ol></details>`:`<span class="note">Options unavailable or withheld.</span>`;
     const pills=(values,cls="")=>values.map(v=>`<span class="pill ${cls}">${esc(v)}</span>`).join(" ");
     const attributes=pills([item.t,item.g,item.u,item.f])+(item.stage?`<div class="note">Native stage: ${esc(item.stage)}</div>`:"")+`<div class="note">${esc(item.hp)}</div>`;
     const evalInfo=`<span class="pill warm">${esc(stateLabel(item.ev))}</span>${item.ev==="item_level_results"?'<button type="button" class="compare-one" data-index-item="'+esc(item.id)+'">Compare model answers</button>':""}<div class="note">${esc(item.e)} · ${esc(item.ref)}</div>`;
-    return `<tr><td>${esc(item.id)}</td><td>${esc(item.s)}</td><td>${attributes}</td><td>${question}</td><td>${esc(item.a)}</td><td>${options}</td><td>${pills(conditions)}</td><td>${pills(codes,"green")}<div class="note">${esc(provenance.join("; "))}</div></td><td>${evalInfo}<div class="note">${esc(item.n)}</div></td></tr>`;
+    return `<tr><td>${esc(item.id)}</td><td>${esc(item.s)}</td><td>${attributes}</td><td>${question}</td><td>${esc(item.a)}</td><td>${options}</td><td>${pills(conditions)||esc(item.ls==="awaiting image review"?"Queued for image review":"Awaiting condition labels")}</td><td>${pills(codes,"green")}<div class="note">${esc(provenance.join("; "))}</div></td><td>${evalInfo}<div class="note">${item.lic?`<a href="${esc(item.lic)}" target="_blank" rel="noopener">${esc(item.n)}</a>`:esc(item.n)}</div></td></tr>`;
   }).join("");
   $("table").className=""; $("table").innerHTML=`${more}<div class="table-wrap"><table><thead><tr><th>Item ID</th><th>Benchmark</th><th>Task & setting</th><th>Item</th><th>Expected answer</th><th>Answer options</th><th>Conditions</th><th>Codes & provenance</th><th>Evaluation</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
@@ -180,8 +182,8 @@ function renderEvidence(){
   $("evidenceTable").className=""; $("evidenceTable").innerHTML=`<div class="table-wrap"><table><thead><tr><th>Index benchmark</th><th>Indexed questions in this state</th><th>Evaluation availability</th><th>Linked scored questions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function renderCatalog(){
-  const rows=DATA.catalog.map(entry=>{const candidate=entry.ingestion_status.startsWith("candidate"),statusClass=candidate?"status-candidate":"status-indexed";return `<tr><td>${esc(entry.benchmark_name)}</td><td>${esc(entry.family)}</td><td>${Number(entry.item_count).toLocaleString()}</td><td class="${statusClass}">${esc(entry.ingestion_status)}</td><td>${esc(entry.access)}</td><td>${esc(entry.native_code_system)}</td><td>${esc(entry.code_provenance)}</td><td>${esc(entry.score_availability)}</td><td><a href="${esc(entry.source_url)}" target="_blank" rel="noopener">Source</a></td></tr>`;}).join("");
-  $("catalogTable").className=""; $("catalogTable").innerHTML=`<div class="table-wrap"><table><thead><tr><th>Benchmark</th><th>Family</th><th>Items/cases</th><th>Status</th><th>Access</th><th>Native code system</th><th>Code provenance</th><th>Score availability</th><th>Link</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const rows=DATA.catalog.map(entry=>`<tr><td>${esc(entry.benchmark_name)}</td><td>${esc(entry.family)}</td><td>${esc(entry.releases||"—")}</td><td>${Number(entry.observed_count).toLocaleString()}</td><td>${Number(entry.item_count).toLocaleString()}</td><td>${Number(entry.scored_items).toLocaleString()}</td><td>${esc(entry.reference)}</td><td>${esc(entry.access)}</td><td>${esc(entry.image_dependent)}</td><td>${esc(entry.ingestion_status)} ${esc(entry.exclusion_reason||"")}</td><td><a href="${esc(entry.source_url)}" target="_blank" rel="noopener">${esc(entry.license)}</a>${entry.notes ? `<details><summary>Source notes</summary>${esc(entry.notes)}</details>` : ""}</td></tr>`).join("");
+  $("catalogTable").className="";$("catalogTable").innerHTML=`<div class="table-wrap"><table><thead><tr><th>Benchmark</th><th>Parent suite</th><th>Releases with results</th><th>Items on boards</th><th>Indexed items</th><th>Scored items</th><th>Key or reference</th><th>Access</th><th>Image-dependent</th><th>Index status</th><th>Question license</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function csvCell(value){return `"${String(value??"").replaceAll('"','""')}"`;}
 function downloadCsv(){
@@ -225,7 +227,19 @@ function contentScope(item,restore=false){
 }
 async function init(){
   try{
-    DATA=await(await fetch("data/explorer.json")).json();
+    const response=await fetch("data/explorer.json",{cache:"no-cache"});
+    if(!response.ok)throw new Error("Explorer manifest could not be loaded");
+    DATA=await response.json();
+    if(DATA.item_shards){
+      const chunks=await Promise.all(DATA.item_shards.map(async file=>{
+        const part=await fetch("data/"+file);
+        if(!part.ok)throw new Error("Missing item file "+file);
+        const bytes=new Uint8Array(await part.arrayBuffer());
+        const body=bytes[0]===31&&bytes[1]===139?new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")):bytes;
+        return new Response(body).json();
+      }));
+      DATA.items=chunks.flat();
+    }
     fillSelect("source",DATA.options.sources);fillSelect("task",DATA.options.tasks);fillSelect("setting",DATA.options.settings);fillSelect("format",DATA.options.formats);fillSelect("evaluation",DATA.options.evaluation_states,stateLabel);fillSelect("category",DATA.options.categories);fillSelect("chapter",DATA.options.chapters);fillSelect("role",DATA.options.roles);
     const params=new URLSearchParams(window.location.search);ITEM_FILTER=params.get("item")||"";$("query").value=params.get("q")||"";
     for(const id of ["source","task","setting","format","evaluation","category","chapter","role"]){const saved=params.getAll("filter_"+id); const selectedValues=new Set(saved.length?saved:(params.get(id)||"").split(",").filter(Boolean));for(const option of $(id).options)option.selected=selectedValues.has(option.value);}

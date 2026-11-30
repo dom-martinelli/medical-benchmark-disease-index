@@ -108,8 +108,8 @@
       </div>
       <aside class="hero-card" aria-label="Current index summary">
         <h2>Current indexed collection</h2>
-        <div class="metric"><strong>20,693</strong><span>indexed benchmark items</span></div>
-        <div class="metric"><strong>11</strong><span>public benchmark sources, including LiveClin</span></div>
+        <div class="metric"><strong>78,437</strong><span>indexed benchmark items</span></div>
+        <div class="metric"><strong>57</strong><span>indexed benchmarks, including LiveClin</span></div>
         <div class="metric"><strong>5</strong><span>condition roles, including native case diagnosis</span></div>
       </aside>
     </div>
@@ -205,11 +205,10 @@ python app.py</pre></div>
           <p>The included explorer Parquet files are redacted. HealthBench text is withheld in both the local app and the public demo.</p>
         </article>
         <article class="run-card">
-          <h3>Rebuild the index from source</h3>
-          <div class="codebox"><button class="copy" type="button">Copy</button><pre>python run.py
-# Review data/pilot_labels.md, then explicitly approve:
-python run.py --approve-pilot</pre></div>
-          <p class="warning"><strong>Approval gate:</strong> the first command labels a 50-item pilot and stops. The full labeling pass does not begin until the second command is run.</p>
+          <h3>Rebuild the explorer from its item table</h3>
+          <div class="codebox"><button class="copy" type="button">Copy</button><pre>python scripts/rebuild_public_explorer.py
+python -m http.server 55290 --bind 127.0.0.1 --directory docs</pre></div>
+          <p>Keep the server running and open <a href="http://127.0.0.1:55290/demo/">the local explorer</a>. It includes 57,744 items awaiting condition labels.</p>
         </article>
       </div>
     </section>

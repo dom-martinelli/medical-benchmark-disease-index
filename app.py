@@ -25,6 +25,9 @@ def load_data() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 CODED, ITEMS = load_data()
+MEMBERSHIPS = (ITEMS["benchmark_memberships"].map(json.loads) if "benchmark_memberships" in ITEMS
+               else ITEMS.source.map(lambda name: [name]))
+BENCHMARKS = sorted({name for names in MEMBERSHIPS for name in names})
 
 
 def _choices(column: str) -> list[str]:
@@ -53,8 +56,6 @@ def filter_rows(
             rows["condition_name"].fillna("").str.casefold().str.contains(needle, regex=False)
             | rows["code"].fillna("").str.casefold().str.contains(needle, regex=False)
         ]
-    if sources:
-        rows = rows[rows["source"].isin(sources)]
     if categories:
         rows = rows[rows["ccsr_category"].isin(categories) | rows["ccsr_description"].isin(categories)]
     if chapters:
@@ -62,6 +63,9 @@ def filter_rows(
     if roles:
         rows = rows[rows["role"].isin(roles)]
     item_filter = ITEMS
+    if sources:
+        selected_sources = set(sources)
+        item_filter = item_filter[MEMBERSHIPS.map(lambda names: bool(selected_sources.intersection(names)))]
     if tasks:
         item_filter = item_filter[item_filter["clinical_task"].isin(tasks)]
     if settings:
@@ -72,16 +76,16 @@ def filter_rows(
         item_filter = item_filter[item_filter["evaluation_availability"].isin(evaluation_states)]
     rows = rows[rows["item_id"].isin(item_filter["item_id"])]
 
-    merged = rows.merge(
-        ITEMS[[
-            "item_id", "question", "expected_answer_key", "expected_answer",
+    condition_filter = bool((query or "").strip() or categories or chapters or roles)
+    merged = item_filter[[
+            "item_id", "source", "question", "expected_answer_key", "expected_answer",
             "answer_options", "wrong_option_map", "question_redistribution_allowed", "license",
             "clinical_task", "care_setting", "user_role", "response_format", "native_stage",
             "evaluation_method", "reference_standard", "evaluation_availability",
             "harmonization_provenance",
-        ]],
-        on="item_id", how="left", suffixes=("", "_item"),
-    )
+        ]].merge(rows.drop(columns="source"), on="item_id", how="inner" if condition_filter else "left")
+    label_fields = ["condition_name","role","no_condition_category","code","ccsr_description","code_provenance","icd_chapter"]
+    merged[label_fields] = merged[label_fields].fillna("")
     if merged.empty:
         table = pd.DataFrame(columns=[
             "item_id", "source", "question", "expected_answer_key", "expected_answer",
@@ -93,10 +97,10 @@ def filter_rows(
         chart = px.bar(title="No matching items")
     else:
         merged["condition_display"] = merged.apply(
-            lambda x: f"{x['condition_name']} [{x['role']}]" if x["condition_name"] else f"[{x['no_condition_category']}]", axis=1
+            lambda x: f"{x['condition_name']} [{x['role']}]" if x["condition_name"] else (f"[{x['no_condition_category']}]" if x["no_condition_category"] else "Awaiting condition labels"), axis=1
         )
         merged["code_display"] = merged.apply(
-            lambda x: f"{x['code']} · {x['ccsr_description']}" if x["code"] != "unmatched" else "unmatched", axis=1
+            lambda x: f"{x['code']} · {x['ccsr_description']}" if x["code"] not in ("", "unmatched") else x["code"], axis=1
         )
         grouped = merged.groupby(["item_id", "source"], sort=False, as_index=False).agg(
             question=("question", "first"),
@@ -122,7 +126,7 @@ def filter_rows(
             lambda x: f"Question shown; source card license: {x['license']}" if x["allowed"]
             else f"Question withheld; source card license is {x['license'] or 'unknown'}", axis=1,
         )
-        grouped.loc[~grouped["allowed"], "question"] = "[Question text withheld because redistribution permission is unclear.]"
+        grouped.loc[~grouped["allowed"], "question"] = "[Question text withheld. See the benchmark license and source policy.]"
         grouped["expected_answer"] = grouped.apply(
             lambda x: f"{x['expected_answer_key']} · {x['expected_answer']}" if x["expected_answer_key"]
             and x["expected_answer_key"].casefold() != x["expected_answer"].casefold() else x["expected_answer"],
@@ -138,7 +142,7 @@ def filter_rows(
                 return "[Answer options unavailable or withheld.]"
             lines = []
             for key, value in options.items():
-                status = "expected" if str(key) == str(row["expected_answer_key"]) else "incorrect"
+                status = ("expected" if str(key) == str(row["expected_answer_key"]) else "incorrect") if row["expected_answer_key"] else "unkeyed"
                 flagged = wrong_map.get(str(key), [])
                 suffix = f"; wrong-option conditions: {', '.join(flagged)}" if flagged else ""
                 lines.append(f"{key}. {value} [{status}{suffix}]")
@@ -166,7 +170,7 @@ def filter_rows(
             "reference_standard", "evaluation_availability", "license_note"
         ]]
         counts = (
-            merged[merged["icd_chapter"] != "Unmatched"]
+            merged[~merged["icd_chapter"].isin(["","Unmatched"])]
             .groupby(["icd_chapter", "source"])["item_id"].nunique().rename("items").reset_index()
         )
         chart = px.bar(
@@ -200,7 +204,7 @@ with gr.Blocks(title="Medical benchmark disease index") as demo:
     )
     with gr.Row():
         query = gr.Textbox(label="Condition or ICD-10-CM code", placeholder="e.g., diabetes or E11")
-        source = gr.Dropdown(_choices("source"), multiselect=True, label="Benchmark")
+        source = gr.Dropdown(BENCHMARKS, multiselect=True, label="Benchmark")
     with gr.Row():
         category = gr.Dropdown(_choices("ccsr_description"), multiselect=True, label="CCSR category")
         chapter = gr.Dropdown(_choices("icd_chapter"), multiselect=True, label="ICD chapter")

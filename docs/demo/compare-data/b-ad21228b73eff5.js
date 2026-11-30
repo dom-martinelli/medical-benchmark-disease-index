@@ -1,1 +1,0 @@
-window.medicalAnswerPacket("b-ad21228b73eff5","H4sIAAAAAAAA/5XSUQuCMBAA4P9yz1c4UzGfe6ynHmWM6S4ZyBbTjIr+exkWKkkJu4dxx33jbjdw9lxBkqagqBEbLQtjq1rnlZBGia3MrJO1dRexI6VzbUgwQIYpW3o4Fd4wx9GcypLj/4T/kxjR84nVV6J9+TtaonefTwQDot92YnDzifBDjGY+tZuO4AhHWVC7eJCLjMVhFDN/rShkB+iSe30lSKLgWeqo0fT6JgDYO/z+AOnCaVdAAgAA");

@@ -202,11 +202,14 @@ def build(archive, local, public, classification_workspace=None):
     for r in coded.itertuples():
         if r.code_system and r.code and r.code!='unmatched':
             inherited[r.item_id].append((r.code,r.condition_name,r.role,r.icd_chapter,r.ccsr_description,r.code_provenance))
-    link_df=pd.read_csv(archive/'index_crosswalk.csv',dtype=str,keep_default_na=False)
+    from index_leaderboards import CROSSWALK, read_catalog, tjh_prompts
+    task_catalog, entries = read_catalog()
+    link_df = pd.read_parquet(CROSSWALK)
     if link_df.duplicated(['source','benchmark','item_id']).any():
         raise ValueError('Duplicate native item in the crosswalk')
-    index_links={(r.source,r.benchmark,r.item_id):(r.index_item_id,r.option_set) for r in link_df.itertuples()
-                 if r.option_set in ('same','rubric') and r.index_item_id in index}
+    if set(link_df.index_item_id) - set(index):
+        raise ValueError('The native crosswalk refers to missing index items')
+    index_links={(r.source,r.benchmark,r.item_id):r.index_item_id for r in link_df.itertuples()}
     boards=pd.read_csv(archive/'answer_backed_protocols.csv').sort_values(['source','benchmark','protocol'])
     ranks=pd.read_csv(archive/'leaderboards.csv')
     cohort_frame=pd.read_parquet(archive/'data'/'matched_items.parquet')
@@ -217,12 +220,12 @@ def build(archive, local, public, classification_workspace=None):
         folder=archive/'data'/src
         bank=pd.read_parquet(folder/'items.parquet')
         if src=='kormedmcqa':bank=korean_questions(bank,folder)
+        if src=='medagentboard':bank=tjh_prompts(bank,None)
         bank=bank[bank.benchmark.isin(definitions.benchmark)].sort_values(['benchmark','item_id'])
         lookup={}
         for r in bank.itertuples():
             qi=next_q;next_q+=1
-            linked=index_links.get((src,r.benchmark,r.item_id))
-            canonical=linked[0] if linked else ''
+            canonical=index_links.get((src,r.benchmark,r.item_id),'')
             tags=unpack(r.tags) or {}
             specialty=tags.get('specialty','') if src in ('real_pocqi','afrimedqa') and isinstance(tags,dict) else ''
             if isinstance(specialty,str):
@@ -233,7 +236,7 @@ def build(archive, local, public, classification_workspace=None):
                 exam=unicodedata.normalize('NFC',str(tags.get('exam_file','')))
                 if exam and not exam.startswith('Prueba '):specialty=exam
             tags_for_item=list(inherited.get(canonical,()))
-            if not canonical and isinstance(r.question,str) and DIAGNOSIS.search(r.question[-230:]) and clean(r.options):
+            if canonical.startswith('recorded-') and not tags_for_item and isinstance(r.question,str) and DIAGNOSIS.search(r.question[-230:]) and clean(r.options):
                 target=reference_text(r.reference,r.options)
                 native=names.get(textkey(target)) if target else None
                 if native:
@@ -241,7 +244,7 @@ def build(archive, local, public, classification_workspace=None):
                     tags_for_item.append((code,target,'tested',chapter,category,'Diagnosis question and keyed answer exactly match a CMS ICD-10-CM description'))
                     ext_count+=1
             extension = extensions.get((src, r.benchmark, r.item_id))
-            if extension and not (canonical or tags_for_item):
+            if extension and canonical.startswith('recorded-') and not tags_for_item:
                 expected_id, extra_tags = extension
                 if question_id(r.question, r.options, r.reference) != expected_id:
                     raise ValueError(f"Archived classifier input changed for {src}/{r.benchmark}/{r.item_id}")
@@ -257,6 +260,7 @@ def build(archive, local, public, classification_workspace=None):
             license_info=PUBLIC_TEXT.get(src)
             if src=='afrimedqa' and b.benchmark.startswith('AfriMed-QA'):
                 license_info=AFRIMED_LICENSE
+            task = task_catalog.loc[entries[src,b.benchmark]]
             models=model_order(b,ranks); model_ids={m[0]:i for i,m in enumerate(models)}
             reference=cohorts.get((src,b.benchmark,b.protocol),set())
             ids=sorted(set(frame.item_id),key=lambda i:(i not in reference,i))
@@ -275,14 +279,15 @@ def build(archive, local, public, classification_workspace=None):
                 if n!=m[3] or not math.isclose(value,m[2],abs_tol=1e-10):
                     raise ValueError(f'Aggregate reconciliation failed for {b.figure_id}/{m[0]}')
             indexed={i: lookup[b.benchmark,i][2] for i in ids if lookup[b.benchmark,i][2]}
-            evidence=grouped_scores[grouped_scores['count'].gt(0)&grouped_scores.item_id.isin(indexed)].copy()
+            scored_frame = frame[frame.score.notna() & frame.item_id.isin(indexed)]
+            evidence = scored_frame.groupby(['item_id','model'],sort=False).score.agg(['mean','count']).reset_index()
             if len(evidence):
                 evidence=evidence.rename(columns={'item_id':'native_item_id','model':'model_id','mean':'score','count':'n_scored_attempts'})
                 evidence['item_id']=evidence.native_item_id.map(indexed);scored_ids.update(evidence.item_id)
-                evidence['figure_id']=b.figure_id;evidence['benchmark_id']=b.benchmark;evidence['metric_name']=b.metric
+                evidence['figure_id']=b.figure_id;evidence['benchmark_id']=entries[src,b.benchmark];evidence['archive_benchmark']=b.benchmark;evidence['release_id']=src;evidence['metric_name']=b.metric
                 evidence['run_id']=b.figure_id+'/'+evidence.model_id
                 evidence['model_version']=None
-                provenance=selected[selected.score.notna()].drop_duplicates(['item_id','model'])[['item_id','model','source_url','source_locator']].rename(columns={'item_id':'native_item_id','model':'model_id'})
+                provenance=scored_frame.drop_duplicates(['item_id','model'])[['item_id','model','source_url','source_locator']].rename(columns={'item_id':'native_item_id','model':'model_id'})
                 evidence=evidence.merge(provenance,on=['native_item_id','model_id'],validate='one_to_one')
                 evidence['scorer']=b.method;evidence['result_provenance']=b.source_label
                 evidence['availability_state']='item_level_results';evidence['evaluation_date']=None
@@ -306,32 +311,33 @@ def build(archive, local, public, classification_workspace=None):
                 local_items=[]; public_items=[]
                 for iid in ids[start:start+PAGE]:
                     _,it,canon=lookup[b.benchmark,iid]
-                    allowed=bool(canon and index[canon]['question_redistribution_allowed'])
-                    licensed=bool(license_info)
-                    public_q=public_text(clean(it.question) if licensed or src=='kormedmcqa' else (index[canon]['question'] if allowed else None))
-                    for destination, question in [(local,clean(it.question)),(public,public_q)]:
-                        previews[destination].append(' '.join((question or '').split())[:140])
-                    public_opt=public_text(clean(it.options)) if licensed or allowed or src=='kormedmcqa' else None
-                    public_ref=public_text(clean(it.reference)) if licensed or allowed or src=='kormedmcqa' else None
-                    allow_output=licensed or (allowed and src in INDEXED_OUTPUTS)
+                    allowed = bool(canon and task.text_policy != 'withhold' and index[canon]['question_redistribution_allowed'])
+                    public_q = public_text(clean(it.question)) if allowed else None
+                    for destination in (local,public):
+                        previews[destination].append(' '.join((public_q or '').split())[:140])
+                    public_opt = public_text(clean(it.options)) if allowed else None
+                    public_ref = public_text(clean(it.reference)) if allowed else None
+                    # Question licensing does not establish permission for model transcripts.
+                    old_output_rights = bool(canon and not canon.startswith('recorded-') and src in INDEXED_OUTPUTS)
+                    allow_output = allowed and (bool(license_info) or old_output_rights)
                     item_url=uri(it.item_source_url)
                     tags=unpack(it.tags) or {}
                     visual=(tags.get('image') or tags.get('image_path')) if isinstance(tags,dict) else None
                     def make_item(q,opt,ref):
                         return [q,opt,ref,item_url,{},str(visual).rsplit('/',1)[-1] if visual else None]
-                    local_item=make_item(clean(it.question),clean(it.options),clean(it.reference))
+                    local_item=make_item(public_q,public_opt,public_ref)
                     public_item=make_item(public_q,public_opt,public_ref)
                     for r in per_item[iid]:
                         j=model_ids[r.model]; link=uri(r.source_url); raw=clean(r.response);pred=clean(r.prediction);value=clean(r.score)
                         st=r.answer_status
                         local_row=[r.attempt,raw,pred,value,st,link,r.source_locator]
-                        local_item[4].setdefault(j,[]).append(local_row)
                         if allow_output:
                             public_row=[r.attempt,public_text(raw),public_text(pred),value,st,link,r.source_locator]
                         else:
                             ans,parsed=published_choice(raw,pred,it.options,src) if src!='healthbench' else (None,None)
                             public_row=[r.attempt,ans,parsed,value,
                                         'source_only' if st=='available' and not ans else 'choice_only' if ans and ans!=raw else st,link,r.source_locator]
+                        local_item[4].setdefault(j,[]).append(local_row if allowed else public_row)
                         public_item[4].setdefault(j,[]).append(public_row)
                     local_items.append(local_item);public_items.append(public_item)
                 url_list=list(urls)
@@ -341,8 +347,7 @@ def build(archive, local, public, classification_workspace=None):
                     counts[i].tolist() if pair else None] for i,iid in enumerate(ids)]
             for edition,out in [('local',local),('public',public)]:
                 name=packet(out,'b',{'rows':stats,'pages':detail_names[out],'pageSize':PAGE,'previews':previews[out]});used[out].add(name)
-                lic=license_info
-                if src=='kormedmcqa':lic=('CC BY-NC 2.0 (source exam questions)', 'https://huggingface.co/datasets/sean0042/KorMedMCQA')
+                lic=(task.license,task.license_url)
                 catalogs[edition].append(dict(id=b.figure_id,source=src,release=b.source_label,benchmark=b.benchmark,
                     protocol=b.protocol,metric=b.metric,unit=b.unit,scale=b.scale_max,higher=bool(b.higher_is_better),
                     method=b.method,url=b.homepage,models=models,items=qnums,packet=name,license=lic,
@@ -354,7 +359,7 @@ def build(archive, local, public, classification_workspace=None):
     evaluations.to_parquet(output.with_suffix('.tmp'),index=False,compression='zstd')
     output.with_suffix('.tmp').replace(output)
     for edition,out in [('local',local),('public',public)]:
-        payload=dict(boards=catalogs[edition],labels=list(labels),registry=registry,scored=sorted(scored_ids),date='2026-11-27')
+        payload=dict(boards=catalogs[edition],labels=list(labels),registry=registry,scored=sorted(scored_ids),date='2026-11-29')
         name=summary_packet(out,edition,payload);used[out].add(name)
         for old in out.glob('*.js'):
             if old.name!='manifest.js' and re.fullmatch(r'(?:a|b|catalog)-[0-9a-f]{14}',old.stem) and old.stem not in used[out]:
@@ -366,5 +371,6 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--archive',type=Path,required=True)
     parser.add_argument('--classification-workspace',type=Path,help='include completed, locally coded questions with verified native links')
+    parser.add_argument('--local-output',type=Path,default=ROOT/'data'/'comparison_v2',help='Local comparison edition')
     args=parser.parse_args()
-    build(args.archive,args.archive/'compare-data',ROOT/'docs'/'demo'/'compare-data',args.classification_workspace)
+    build(args.archive,args.local_output,ROOT/'docs'/'demo'/'compare-data',args.classification_workspace)

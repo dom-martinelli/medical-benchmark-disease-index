@@ -188,7 +188,7 @@
         c.metric.textContent=b.metric.replaceAll('_',' ')+(b.unit==='points'?' / '+b.scale:'')+(b.higher?'':' · lower is better')+' · '+human(b.ranked)+' ranked systems';
         c.method.replaceChildren(el('p','',b.method),sourceLink(b.url,'Original evaluation release ↗'));
         if(b.license)c.method.append(' · ',sourceLink(b.license[1],b.license[0]));
-        c.method.append(el('p','cmp-note','ICD labels come from verified links to the disease index or explicit diagnosis questions with an exact CMS match to the keyed answer. Specialty presets select the ICD prefixes in their names. Publisher specialties use the source’s own tags. The existing disease labels have no independent human validation in this release.'),sourceLink('https://github.com/dom-martinelli/medical-benchmark-disease-index/blob/main/docs/demo/comparison-data.md','Data coverage, scoring and access ↗'));
+        c.method.append(el('p','cmp-note','ICD labels come from verified links to the disease index or explicit diagnosis questions with an exact CMS match to the keyed answer. Specialty presets select the ICD prefixes in their names. Publisher specialties use the source’s own tags. The existing disease labels have no independent human validation in this release.'),sourceLink(new URL('comparison-data.md',location.href).href,'Data coverage, scoring and access ↗'));
         renderMeans();listQuestions();
       }catch(e){if(ticket===boardTicket)fail(e);}
     }
@@ -267,6 +267,12 @@
         const [q,opt,ref,url,records,visual]=page.items[idx%detail.pageSize],row=detail.rows[idx];
         const reg=cat.registry[board.items[idx]],box=el('div','cmp-prompt');
         box.append(el('div','cmp-meta','Item '+row[0]+(reg?.[0]?' · Index '+reg[0]:'')+(board.unit==='preference'?' · Pairwise judgments':(row[1]?' · Shared scoring cohort':' · Outside the shared scoring cohort'))));
+        if(reg?.[0]){
+          const indexed=new URL(location.href);indexed.search="";indexed.hash="";indexed.searchParams.set("item",reg[0]);
+          indexed.searchParams.set("view","content");indexed.searchParams.set("expand","question");
+          box.append(sourceLink(indexed.href,"Open this item in the disease index"));
+          if(board.source==="healthbench")box.append(document.createTextNode(" · "),sourceLink(new URL("../#healthbench",location.href).href,"HealthBench ID resolver"));
+        }
         box.append(el('div','cmp-question',q?asText(q):'Question text is unavailable in this edition.'));
         if(reg?.[1]?.length){
           const labs=reg[1].map(i=>cat.labels[i]);box.append(el('p','cmp-labels',labs.map(labelText).join(' · ')));

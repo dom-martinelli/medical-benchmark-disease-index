@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-"""Rebuild the public explorer with harmonized item attributes and LiveClin.
-
-The script starts from the redacted public Parquet files, removes any prior
-LiveClin rows, and then adds the pinned public LiveClin release. Candidate
-benchmarks remain catalog entries until their item files can be imported under
-their access terms.
-"""
+"""Build the static explorer from the v2 item and score tables or the legacy LiveClin snapshot."""
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import io
 import json
@@ -213,11 +208,14 @@ def _static_payload(items: pd.DataFrame, coded: pd.DataFrame, catalog: dict) -> 
             else str(row.expected_answer)
         )
         payload_items.append({
-            "id": str(row.item_id), "s": str(row.source), "q": str(row.question), "a": answer,
+            "id": str(row.item_id), "s": str(row.source), "q": str(row.question) if allowed else "", "a": answer,
+            "bm": json.loads(getattr(row, "benchmark_memberships", "[]")) or [row.source],
+            "ls": getattr(row, "label_status", "existing"), "img": bool(getattr(row, "image_dependent", False)),
+            "url": getattr(row, "source_url", ""), "lic": getattr(row, "license_url", ""),
             "k": str(row.expected_answer_key), "o": options, "w": wrong,
             "n": (
-                f"Question shown; source license: {row.license}"
-                if allowed else f"Question withheld; source license is {row.license or 'unknown'}"
+                f"Question source · {row.license}"
+                if allowed else ("HealthBench requests that prompts stay offline." if row.source == "HealthBench" else f"Question text withheld · {row.license or 'unknown'}")
             ),
             "t": str(row.clinical_task), "g": str(row.care_setting), "u": str(row.user_role),
             "f": str(row.response_format), "e": str(row.evaluation_method),
@@ -239,7 +237,7 @@ def _static_payload(items: pd.DataFrame, coded: pd.DataFrame, catalog: dict) -> 
         "catalog": catalog["benchmarks"],
         "items": payload_items,
         "options": {
-            "sources": _clean(coded["source"]),
+            "sources": sorted({name for record in payload_items for name in record["bm"]}),
             "categories": _clean(coded["ccsr_description"]),
             "chapters": _clean(coded["icd_chapter"]),
             "roles": ["tested", "context", "ruled_out", "wrong_option", "case_diagnosis"],
@@ -259,7 +257,57 @@ def _write_empty_evaluations() -> None:
     frame.to_parquet(DATA / "explorer_evaluations.parquet", index=False)
 
 
+def write_v2():
+    """The public Parquet is the authoritative item table, including pending labels."""
+    from index_leaderboards import read_catalog
+    catalog, _ = read_catalog()
+    items = pd.read_parquet(DATA / "explorer_items.parquet")
+    coded = pd.read_parquet(DATA / "explorer_coded.parquet")
+    scores = pd.read_parquet(DATA / "explorer_evaluations.parquet", columns=["item_id","score"])
+    scored = set(scores.dropna().item_id)
+    if scored != set(items.loc[items.evaluation_availability.eq("item_level_results"),"item_id"]):
+        raise ValueError("Rebuild the recorded comparison before rebuilding the explorer")
+    records = []
+    for name,spec in catalog.iterrows():
+        records.append(dict(benchmark_name=name, family=spec.parent_suite or "Standalone",
+            observed_count=int(spec.item_count), item_count=int(spec.indexed_item_count), ingestion_status="excluded" if spec.exclusion_reason else "indexed",
+            exclusion_reason=spec.exclusion_reason, access=spec.access, license=spec.license, source_url=spec.license_url,
+            releases=spec.releases_with_results, reference=spec.answer_key_or_reference_available, notes=spec.notes,
+            scored_items=int(spec.scored_items), image_dependent=spec.image_dependent))
+    legacy = _load_json(CONFIG / "benchmark_catalog.json")
+    for entry in legacy["benchmarks"]:
+        if entry["benchmark_name"].startswith("LiveClin"):
+            records.append(dict(benchmark_name="LiveClin",family="Longitudinal clinical cases",observed_count=0,item_count=int(items.source.eq("LiveClin").sum()),
+                ingestion_status="indexed",exclusion_reason="",access="public",license="CC BY-NC-SA 4.0",source_url=entry["source_url"],
+                releases="",reference="yes",scored_items=0,image_dependent="no"))
+    payload = _static_payload(items,coded,{"last_verified":"2026-11-29","benchmarks":records})
+    payload["schema_version"] = "2.2"
+    # Keep each static resource small. Content addressing also permits safe local rebuilds.
+    serialized = payload.pop("items")
+    shards = []
+    for start in range(0,len(serialized),2500):
+        raw = json.dumps(serialized[start:start+2500],ensure_ascii=False,separators=(",",":")).encode()
+        filename = "items-"+hashlib.sha256(raw).hexdigest()[:16]+".json.gz"
+        path = STATIC_DATA.parent / filename
+        if not path.exists():
+            tmp = path.with_suffix(".tmp")
+            tmp.write_bytes(gzip.compress(raw,compresslevel=6,mtime=0))
+            tmp.replace(path)
+        shards.append(filename)
+    payload["item_shards"] = shards
+    tmp = STATIC_DATA.with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+    tmp.replace(STATIC_DATA)
+    for path in STATIC_DATA.parent.glob("items-*.json.gz"):
+        if path.name not in shards:
+            path.unlink()
+    print(f"Wrote {len(items):,} items in {len(shards)} shards, {len(scores):,} model–item results, {len(scored):,} scored items.")
+
+
 def main() -> None:
+    if (DATA / "benchmark_crosswalk_v2.parquet").exists():
+        write_v2()
+        return
     defaults = _load_json(CONFIG / "source_harmonization.json")
     catalog = _load_json(CONFIG / "benchmark_catalog.json")
     items, coded = _base_public_data()

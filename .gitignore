@@ -10,6 +10,8 @@ data/*
 !data/explorer_coded.parquet
 !data/explorer_evaluations.parquet
 !data/explorer_items.parquet
+!data/benchmark_crosswalk_v2.parquet
+!data/condition_queue_v2.parquet
 
 # Generated logs, exports, and local model output.
 *.log
@@ -17,6 +19,7 @@ run_log.md
 review/
 space_repo/
 *.csv
+!config/benchmark_catalog_v2.csv
 *.xlsx
 
 # The public browser demo is published from docs/demo.

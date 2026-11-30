@@ -19,7 +19,8 @@ OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
 # num_ctx 8192: the longest HealthBench prompts exceed Ollama's 4096 default, which
 # silently truncates the start of the prompt (the instructions). num_predict 1024
 # leaves room for items that name many conditions.
-LOCAL_SETTINGS = {"temperature": 0, "seed": 20260911, "num_predict": 1024, "num_ctx": 8192}
+LOCAL_SETTINGS = {"temperature": 0, "seed": 20260911, "num_predict": 1024,
+                  "num_ctx": int(os.environ.get("BENCHMARK_OLLAMA_NUM_CTX", "8192"))}
 GOOGLE_QUOTA_URL = "https://ai.google.dev/gemini-api/docs/rate-limits"
 
 

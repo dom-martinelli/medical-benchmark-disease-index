@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "description": "Scored model and native question within an evaluation protocol, linked to a public index item. Repeated scored attempts are averaged within the question.",
   "primary_key": [
     "run_id",
@@ -10,7 +10,7 @@
     "run_id": "stable evaluation-run identifier",
     "model_id": "model family or provider identifier",
     "model_version": "separate version if supplied; model_id preserves the released identifier",
-    "benchmark_id": "benchmark catalog identifier",
+    "benchmark_id": "canonical benchmark name in benchmark_catalog_v2.csv",
     "item_id": "stable index item identifier",
     "scorer": "scorer or rubric implementation",
     "metric_name": "native benchmark metric",
@@ -24,6 +24,8 @@
     "native_item_id": "publisher or archive item identifier within this benchmark",
     "n_scored_attempts": "number of scored attempts or preference judgments",
     "in_shared_cohort": "eligible for the matched-question leaderboard mean; pairwise protocols use judgment counts",
-    "source_locator": "location of the first scored attempt in source_url; the browser retains each available attempt locator"
+    "source_locator": "location of the first scored attempt in source_url; all attempt locators remain in the archive",
+    "release_id": "archive source identifier in the v2 native crosswalk",
+    "archive_benchmark": "release-specific benchmark label"
   }
 }

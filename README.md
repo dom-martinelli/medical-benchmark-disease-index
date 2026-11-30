@@ -1,38 +1,24 @@
 # Medical benchmark disease index
 
-This repository builds a disease-centered index of medical AI benchmark items. It separates three layers: clinical content, reusable evaluation evidence, and a filtered specialty view. The public explorer contains 20,693 items across the original ten sources plus LiveClin 2025 H1.
+The disease index contains **78,437 items**. It covers 56 eligible benchmarks with recorded leaderboards, plus the existing LiveClin 2025 H1 collection. The 23 evaluation releases report item-level scores on 64,849 index items. The 57,744 newly added questions are available by benchmark and are queued for condition labeling. [V2 counts and exclusions](CHANGES_index_v2.md) · [Benchmark catalog](config/benchmark_catalog_v2.csv)
 
-For the original sources, an AI model assigned question-level and sometimes answer-option-level condition roles, followed by deterministic ICD-10-CM and CCSR lookup. LiveClin is different: its case-level diagnosis and ICD-10 code come from native benchmark fields and are displayed with the role `case_diagnosis`. None of the AI-assigned labels have been independently human-validated.
+For the original ten sources, a model assigned condition roles before deterministic ICD-10-CM and CCSR lookup. LiveClin supplies its own case diagnoses. Independent human validation of disease labels is pending.
 
 ## Harmonized item schema
 
-Every public item records:
+Every item has a stable ID, benchmark membership, clinical task, care setting, user role, response format, evaluation method, reference standard and harmonization provenance. Reused questions retain the native identity of each evaluation release. The public table includes the source and license evidence for question text. Queued items can have zero condition rows.
 
-- benchmark and stable item ID;
-- clinical task, care setting, user role, and response format;
-- evaluation method, reference standard, and evaluation-availability state;
-- one or more condition/code rows with code system, code provenance, label provenance, label scope, and condition role;
-- expected answer and answer options when the source permits redistribution.
+The explorer reports `n_indexed` for distinct items, `n_scored` for items with recorded model scores and `n_label_validated` for items with independently human-validated disease labels. Its comparison view recomputes scores within the original protocol and links questions back to the index. [Comparison data guide](docs/demo/comparison-data.md)
 
-The explorer reports three explicit denominators:
+## View or rebuild locally
 
-- `n_indexed`: items in the current content slice;
-- `n_scored`: items with reusable item-level model-result rows;
-- `n_label_validated`: items whose disease labels were independently human-validated.
+From the repository root, serve the checked-in explorer and comparison with the command below. Keep this terminal open and visit the local explorer in a browser. [Local explorer](http://127.0.0.1:55290/demo/)
 
-The public explorer links recorded model scores to index questions by identity. Its model-answers view lists all qualifying protocols and recalculates scores from the matching questions in each protocol. Human validation is reported separately.
-
-The benchmark catalog distinguishes fully indexed sources from candidates. MedHELM MIMIC-IV Billing Code, MIMIC-IV-Ext CDS, and MIMIC-IV-Ext MedicalBench are cataloged as candidates only. Their credentialed source data are not republished.
-
-## Rebuild the public explorer data
-
-The rebuild script pins LiveClin to a verified dataset revision, adds its 6,605 MCQs, applies the source harmonization rules, attaches available item-level results from data/explorer_evaluations.parquet, and regenerates the browser JSON:
-
-```bash
-python scripts/rebuild_public_explorer.py
+```sh
+python3 -m http.server 55290 --bind 127.0.0.1 --directory docs
 ```
 
-Configuration is in `config/source_harmonization.json`, `config/benchmark_catalog.json`, and `config/evaluation_result_schema.json`.
+The archived inputs, rebuild commands, verification steps and label-queue estimate are documented together. The static explorer can also be regenerated directly from the prepared Parquet tables with `python scripts/rebuild_public_explorer.py`. [Recorded-archive rebuild](CHANGES_index_v2.md#rebuild-and-check-locally)
 
 ## Live tutorial and demo
 
@@ -145,7 +131,9 @@ native benchmark metadata.
 The `wrong_option` view highlights the expected choice in green, marks other
 choices incorrect, and adds an orange condition badge to the indexed distractor.
 
-## Quick start
+## Original collection and labeling pipeline
+
+The commands in this section reproduce the original model-assisted workflow. On a checkout containing v2, use a separate workspace to keep its original collection and reports together. The v2 archive import, reader builds and queue checks are documented separately. [V2 build](CHANGES_index_v2.md#rebuild-and-check-locally)
 
 Python 3.10 or newer is recommended.
 
@@ -153,6 +141,7 @@ Python 3.10 or newer is recommended.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+export BENCHMARK_INDEX_WORKSPACE="$PWD/data/original_pipeline"
 python run.py
 ```
 
@@ -220,4 +209,4 @@ public explorer.
 
 ## Data and licensing
 
-The source dataset card license is recorded on every item. Text from sources with an unknown or absent redistribution license is suppressed in the explorer and filtered downloads. This is a conservative engineering rule, not legal advice. The collection report records exact dataset revisions and any failed source.
+The catalog records the question license, its evidence URL, access requirements, and any source-specific redistribution conditions. Both readers and the public item table follow the recorded question policy. The original collection report records dataset revisions and collection failures. [Question visibility](CHANGES_index_v2.md#question-text-and-access)

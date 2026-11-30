@@ -33,11 +33,16 @@ def run(public,local=None):
     assert cat['edition']=='public'
     other={b['id']:b for b in catalog(local)['boards']} if local else {}
     standalone=json.loads((ROOT/'docs/demo/data/explorer.json').read_text())
+    if 'item_shards' in standalone:
+        standalone['items']=[i for name in standalone['item_shards'] for i in json.loads(gzip.decompress((ROOT/'docs/demo/data'/name).read_bytes()))]
     states={i['id'] for i in standalone['items'] if i['ev']=='item_level_results'}
     stored=pd.read_parquet(ROOT/'data/explorer_evaluations.parquet',columns=['item_id','score','run_id','metric_name'])
     assert not stored.duplicated(['run_id','item_id','metric_name']).any()
     assert set(stored.dropna(subset='score').item_id)==states==set(cat['scored'])
     assert standalone['denominators']['n_scored']==len(states)
+    links = pd.read_parquet(ROOT/'data/benchmark_crosswalk_v2.parquet')
+    native_ids = dict(zip(links[['source','benchmark','item_id']].itertuples(index=False,name=None),links.index_item_id))
+    visibility = dict(zip((x['id'] for x in standalone['items']),(bool(x['q']) for x in standalone['items'])))
     tally=Counter()
     forbidden=re.compile(r'(?:[?&](?:token|access_token|api_key)=|gh[pousr]_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{25,})')
     for b in cat['boards']:
@@ -60,9 +65,14 @@ def run(public,local=None):
             assert all(u.startswith(('https://','http://')) and not forbidden.search(u) for u in page['u'])
             for offset,item in enumerate(page['items']):
                 q,opt,ref,_,answers,*_=item;i=seen;seen+=1
+                canonical = native_ids.get((b['source'],b['benchmark'],rows[i][0]),'')
+                assert canonical == labels.get(str(b['items'][i]),[''])[0],b['id']
+                assert bool(q) == visibility.get(canonical,False),b['id']
+                if not q:assert not any([q,opt,ref,data['previews'][i]]),b['id']
                 if sensitive:assert not any([q,opt,ref]),b['id']
                 tally['protocol_question_positions']+=1;tally['positions_with_public_prompt']+=bool(q)
                 if local:
+                    assert item[:3] == lpage['items'][offset][:3],b['id']
                     other_answers=lpage['items'][offset][4]
                     assert set(answers)==set(other_answers)
                     tally['positions_with_local_prompt']+=bool(lpage['items'][offset][0])

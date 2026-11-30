@@ -18,6 +18,9 @@ def _build_static_data(destination: Path) -> None:
     # states produced by scripts/rebuild_public_explorer.py.
     canonical = ROOT / "docs" / "demo" / "data" / "explorer.json"
     if canonical.exists():
+        manifest = json.loads(canonical.read_text(encoding="utf-8"))
+        for shard in manifest.get("item_shards", []):
+            shutil.copy2(canonical.parent / shard, destination.parent / shard)
         shutil.copy2(canonical, destination)
         return
     coded = pd.read_parquet(DATA / "explorer_coded.parquet").fillna("")
