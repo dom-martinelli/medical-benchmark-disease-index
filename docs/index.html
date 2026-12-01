@@ -108,8 +108,8 @@
       </div>
       <aside class="hero-card" aria-label="Current index summary">
         <h2>Current indexed collection</h2>
-        <div class="metric"><strong>78,437</strong><span>indexed benchmark items</span></div>
-        <div class="metric"><strong>57</strong><span>indexed benchmarks, including LiveClin</span></div>
+        <div class="metric"><strong>75,597</strong><span>indexed benchmark items</span></div>
+        <div class="metric"><strong>51</strong><span>indexed benchmarks, including LiveClin</span></div>
         <div class="metric"><strong>5</strong><span>condition roles, including native case diagnosis</span></div>
       </aside>
     </div>
@@ -127,7 +127,7 @@
           <div><span class="tag">Answer inspection</span><h3>Celiac disease · K90.0</h3><p>Open expected answers, all choices, and wrong-option annotations.</p></div><span class="arrow">↗</span>
         </a>
         <a class="quick" href="demo/?q=K90.0&source=HealthBench&focus=results">
-          <div><span class="tag">Source lookup</span><h3>HealthBench · K90.0</h3><p>See public item IDs, then resolve a selected ID to the pinned source row.</p></div><span class="arrow">↗</span>
+          <div><span class="tag">Source lookup</span><h3>HealthBench · K90.0</h3><p>Read a conversation and trace its ID to the pinned source row.</p></div><span class="arrow">↗</span>
         </a>
       </div>
     </section>
@@ -140,7 +140,7 @@
       <div class="walkthrough">
         <article class="step">
           <div class="step-copy"><span class="step-no">1</span><h3>Start with an ICD code</h3><p>Open the explorer and type <code>Q96</code> for Turner syndrome or <code>K90.0</code> for celiac disease. The search matches both model-assigned condition names and mapped ICD-10-CM codes.</p><a href="demo/?q=Q96&focus=results">Run Q96 →</a></div>
-          <figure class="shot"><img src="assets/01-home.png" alt="Medical benchmark disease index home screen with condition and code search filters"><figcaption>The opening explorer screen and its five filters.</figcaption></figure>
+          <figure class="shot"><img src="assets/01-home.png" alt="Medical benchmark disease index home screen with condition and code search filters"><figcaption>The opening explorer screen and its content filters.</figcaption></figure>
         </article>
         <article class="step">
           <div class="step-copy"><span class="step-no">2</span><h3>Choose what “relevant” means</h3><p>Select <strong>tested</strong> when you want items where condition knowledge is needed to answer. Use context, ruled out, or wrong option for the other roles.</p><div class="definition"><strong>“Tested” does not mean validated.</strong><br>It means the condition is what the question asks the solver to recognize, distinguish, or manage.</div></div>
@@ -151,7 +151,7 @@
           <figure class="shot"><img src="assets/03-answer-options.png" alt="Answer options with expected and incorrect answer highlighting"><figcaption>Expected answer, incorrect options, and wrong-option condition labels.</figcaption></figure>
         </article>
         <article class="step">
-          <div class="step-copy"><span class="step-no">4</span><h3>Use a growth-related example</h3><p>The prepared <code>Q96</code> query returns 10 items assigned the tested role in this index snapshot. The query is useful for demonstrating syndrome-level coverage tied to growth and development.</p><a href="demo/?q=Q96&role=tested&focus=results">Open the Q96 view →</a></div>
+          <div class="step-copy"><span class="step-no">4</span><h3>Use a growth-related example</h3><p>The prepared <code>Q96</code> query shows items assigned the tested role. The query is useful for demonstrating syndrome-level coverage tied to growth and development.</p><a href="demo/?q=Q96&role=tested&focus=results">Open the Q96 view →</a></div>
           <figure class="shot"><img src="assets/04-turner-growth.png" alt="Turner syndrome Q96 results in the explorer"><figcaption>Turner syndrome results filtered to the tested role.</figcaption></figure>
         </article>
       </div>
@@ -173,7 +173,7 @@
     <section class="shell" id="healthbench" aria-labelledby="hb-heading">
       <div class="section-head">
         <h2 id="hb-heading">How to locate a HealthBench source item.</h2>
-        <p>The public explorer intentionally shows HealthBench IDs and derived labels, but withholds the conversation text. The resolver maps the displayed hash to the original prompt ID and pinned source row.</p>
+        <p>The explorer and comparison view display HealthBench’s MIT-licensed prompts. Both omit rubrics and ideal completions. The resolver maps the displayed hash to the original prompt ID and pinned source row.</p>
       </div>
       <div class="step">
         <div class="step-copy">
@@ -182,9 +182,9 @@
           <p>For example: <code>healthbench-68ebc53be307db72</code>.</p>
           <div class="codebox"><button class="copy" type="button">Copy</button><pre>python3 scripts/resolve_healthbench_item.py \
   healthbench-68ebc53be307db72</pre></div>
-          <p>The command prints the original <code>prompt_id</code>, 1-based source row, pinned revision, raw source URL, and viewer link. Add <code>--show-text</code> only for local inspection; do not copy that output into the public explorer.</p>
+          <p>The command prints the original <code>prompt_id</code>, 1-based source row, pinned revision, raw source URL, and viewer link. Add <code>--show-text</code> to print the source conversation.</p>
         </div>
-        <figure class="shot"><img src="assets/05-healthbench-ids.png" alt="HealthBench filtered results showing public item IDs and withheld question text"><figcaption>HealthBench results remain traceable without republishing the source conversation.</figcaption></figure>
+        <figure class="shot"><img src="assets/05-healthbench-ids.png" alt="A HealthBench conversation with its item ID and source links"><figcaption>Open “Show item” to read the prompt. Use the resolver to find its source row.</figcaption></figure>
       </div>
     </section>
 
@@ -202,21 +202,21 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python app.py</pre></div>
-          <p>The included explorer Parquet files are redacted. HealthBench text is withheld in both the local app and the public demo.</p>
+          <p>The included explorer Parquet files contain HealthBench prompts and the source IDs used by the resolver.</p>
         </article>
         <article class="run-card">
           <h3>Rebuild the explorer from its item table</h3>
           <div class="codebox"><button class="copy" type="button">Copy</button><pre>python scripts/rebuild_public_explorer.py
 python -m http.server 55290 --bind 127.0.0.1 --directory docs</pre></div>
-          <p>Keep the server running and open <a href="http://127.0.0.1:55290/demo/">the local explorer</a>. It includes 57,744 items awaiting condition labels.</p>
+          <p>Keep the server running and open <a href="http://127.0.0.1:55290/demo/">the local explorer</a>. It includes 55,212 items awaiting condition labels.</p>
         </article>
       </div>
     </section>
 
     <section class="shell" aria-labelledby="limits-heading">
-      <div class="section-head"><h2 id="limits-heading">What the index does and does not claim.</h2><p>Condition and role labels for the original ten sources were assigned by an AI model and were not reviewed by a clinician. LiveClin's case diagnosis comes from its native ICD-10 field. Content coverage and model-performance evidence remain separate layers.</p></div>
+      <div class="section-head"><h2 id="limits-heading">What the index does and does not claim.</h2><p>Condition and role labels for nine indexed sources were assigned by an AI model and were not reviewed by a clinician. LiveClin's case diagnosis comes from its native ICD-10 field. Content coverage and model-performance evidence remain separate layers.</p></div>
       <div class="sources">
-        <div class="definition"><strong>Included:</strong> item-level task, setting, user role, response format, evaluation method, reference standard, condition roles, code provenance, expected answers where available, and public-safe source traceability.</div>
+        <div class="definition">The index includes a benchmark only when its license or published terms allow display of its question text. Benchmarks built on MIMIC data stay excluded. Each indexed item records its task, setting, user role, response format, evaluation method, reference standard, condition roles, code provenance, expected answers where available, and source links.</div>
         <div class="definition"><strong>Recorded model answers and scores.</strong> Select a leaderboard and filter its questions by ICD code, chapter, or condition role. <a href="demo/?view=evidence">Compare model answers</a>.</div>
       </div>
     </section>

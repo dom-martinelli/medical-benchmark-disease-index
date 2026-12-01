@@ -1,5 +1,7 @@
 # Disease index v2 · all recorded leaderboards
 
+This entry documents the November 29 release at `5aad179`. The December 1 release updates the counts, eligibility rule and HealthBench display policy. [Current release](CHANGES_text_policy.md)
+
 The 80 release-specific entries in the recorded comparison resolve to **59 benchmarks**. The index now includes 56 of them. Forty-five have their first index representation, and 11 share material with the original index. LiveClin remains a separate, previously indexed collection. The 57,744 new items are browsable by benchmark while their condition labels await approval. [Benchmark catalog](config/benchmark_catalog_v2.csv)
 
 | Count | Before | After |

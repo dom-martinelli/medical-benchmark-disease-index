@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from index_leaderboards import read_catalog
+
 ROOT = Path(__file__).resolve().parents[1]
 CALL = re.compile(rb'window\.medicalAnswerPacket\("([\w-]+)","([A-Za-z0-9+/=]+)"\);\s*')
 
@@ -42,7 +44,12 @@ def run(public,local=None):
     assert standalone['denominators']['n_scored']==len(states)
     links = pd.read_parquet(ROOT/'data/benchmark_crosswalk_v2.parquet')
     native_ids = dict(zip(links[['source','benchmark','item_id']].itertuples(index=False,name=None),links.index_item_id))
-    visibility = dict(zip((x['id'] for x in standalone['items']),(bool(x['q']) for x in standalone['items'])))
+    policy, entries = read_catalog()
+    prompts = {x['id']: x['q'] for x in standalone['items']}
+    excluded = set(policy.index[policy.exclusion_reason.ne('')])
+    assert set(standalone['options']['sources']).isdisjoint(excluded)
+    assert all(excluded.isdisjoint(x['bm']) and x['s'] not in excluded for x in standalone['items'])
+    assert len(cat['boards']) == 323 and {(b['source'], b['benchmark']) for b in cat['boards']} == set(entries)
     tally=Counter()
     forbidden=re.compile(r'(?:[?&](?:token|access_token|api_key)=|gh[pousr]_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{25,})')
     for b in cat['boards']:
@@ -55,8 +62,9 @@ def run(public,local=None):
             assert rows==dlocal['rows'] and models==other[b['id']]['models']
         labels=cat['registry']
         if any(labels.get(str(k),[None,[]])[1] for k in b['items']):tally['protocols_with_ICD']+=1
-        sensitive=b['source']=='healthbench' or b['benchmark'].lower()=='medbullets'
-        if sensitive:assert not any(data['previews'])
+        spec = policy.loc[entries[b['source'],b['benchmark']]]
+        assert b['text_policy'] == spec.text_policy
+        if spec.exclusion_reason: assert not any(data['previews']) and b['url'].startswith('https://')
         questions=[0]*len(models);weights=[0]*len(models);sums=[0.]*len(models)
         seen=0
         for page_num,name in enumerate(data['pages']):
@@ -67,12 +75,17 @@ def run(public,local=None):
                 q,opt,ref,_,answers,*_=item;i=seen;seen+=1
                 canonical = native_ids.get((b['source'],b['benchmark'],rows[i][0]),'')
                 assert canonical == labels.get(str(b['items'][i]),[''])[0],b['id']
-                assert bool(q) == visibility.get(canonical,False),b['id']
+                assert bool(q) == bool(prompts.get(canonical)),b['id']
+                if spec.exclusion_reason:
+                    assert not canonical and not any((q, opt, ref)), b['id']
+                if b['source'] == 'healthbench':
+                    assert q and q == prompts[canonical] and not opt and not ref, b['id']
+                    assert data['previews'][i] == ' '.join(q.split())[:140]
                 if not q:assert not any([q,opt,ref,data['previews'][i]]),b['id']
-                if sensitive:assert not any([q,opt,ref]),b['id']
                 tally['protocol_question_positions']+=1;tally['positions_with_public_prompt']+=bool(q)
                 if local:
                     assert item[:3] == lpage['items'][offset][:3],b['id']
+                    assert data['previews'][i] == dlocal['previews'][i]
                     other_answers=lpage['items'][offset][4]
                     assert set(answers)==set(other_answers)
                     tally['positions_with_local_prompt']+=bool(lpage['items'][offset][0])

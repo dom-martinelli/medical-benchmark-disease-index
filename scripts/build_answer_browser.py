@@ -311,12 +311,13 @@ def build(archive, local, public, classification_workspace=None):
                 local_items=[]; public_items=[]
                 for iid in ids[start:start+PAGE]:
                     _,it,canon=lookup[b.benchmark,iid]
-                    allowed = bool(canon and task.text_policy != 'withhold' and index[canon]['question_redistribution_allowed'])
-                    public_q = public_text(clean(it.question)) if allowed else None
+                    allowed = bool(canon and not task.exclusion_reason and index[canon]['question_redistribution_allowed'])
+                    prompt_only = task.text_policy == 'prompt only'
+                    public_q = (index[canon]['question'] if prompt_only else public_text(clean(it.question))) if allowed else None
                     for destination in (local,public):
                         previews[destination].append(' '.join((public_q or '').split())[:140])
-                    public_opt = public_text(clean(it.options)) if allowed else None
-                    public_ref = public_text(clean(it.reference)) if allowed else None
+                    public_opt = public_text(clean(it.options)) if allowed and not prompt_only else None
+                    public_ref = public_text(clean(it.reference)) if allowed and not prompt_only else None
                     # Question licensing does not establish permission for model transcripts.
                     old_output_rights = bool(canon and not canon.startswith('recorded-') and src in INDEXED_OUTPUTS)
                     allow_output = allowed and (bool(license_info) or old_output_rights)
@@ -337,7 +338,7 @@ def build(archive, local, public, classification_workspace=None):
                             ans,parsed=published_choice(raw,pred,it.options,src) if src!='healthbench' else (None,None)
                             public_row=[r.attempt,ans,parsed,value,
                                         'source_only' if st=='available' and not ans else 'choice_only' if ans and ans!=raw else st,link,r.source_locator]
-                        local_item[4].setdefault(j,[]).append(local_row if allowed else public_row)
+                        local_item[4].setdefault(j,[]).append(local_row if allowed and not prompt_only else public_row)
                         public_item[4].setdefault(j,[]).append(public_row)
                     local_items.append(local_item);public_items.append(public_item)
                 url_list=list(urls)
@@ -351,6 +352,7 @@ def build(archive, local, public, classification_workspace=None):
                 catalogs[edition].append(dict(id=b.figure_id,source=src,release=b.source_label,benchmark=b.benchmark,
                     protocol=b.protocol,metric=b.metric,unit=b.unit,scale=b.scale_max,higher=bool(b.higher_is_better),
                     method=b.method,url=b.homepage,models=models,items=qnums,packet=name,license=lic,
+                    text_policy=task.text_policy,
                     ranked=int(ranks.figure_id.eq(b.figure_id)[ranks['rank'].notna()].sum())))
         print(f'{src}: {len(definitions)} leaderboards',flush=True)
     evaluations=pd.concat(evaluation_frames,ignore_index=True)
@@ -359,7 +361,7 @@ def build(archive, local, public, classification_workspace=None):
     evaluations.to_parquet(output.with_suffix('.tmp'),index=False,compression='zstd')
     output.with_suffix('.tmp').replace(output)
     for edition,out in [('local',local),('public',public)]:
-        payload=dict(boards=catalogs[edition],labels=list(labels),registry=registry,scored=sorted(scored_ids),date='2026-11-29')
+        payload=dict(boards=catalogs[edition],labels=list(labels),registry=registry,scored=sorted(scored_ids),date='2026-12-01')
         name=summary_packet(out,edition,payload);used[out].add(name)
         for old in out.glob('*.js'):
             if old.name!='manifest.js' and re.fullmatch(r'(?:a|b|catalog)-[0-9a-f]{14}',old.stem) and old.stem not in used[out]:

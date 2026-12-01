@@ -54,12 +54,12 @@
       "benchmark_id": "medbullets",
       "benchmark_name": "MedBullets",
       "family": "exam benchmark",
-      "item_count": 308,
-      "ingestion_status": "indexed with text withheld",
+      "item_count": 0,
+      "ingestion_status": "excluded",
       "access": "public mirror; redistribution license unclear",
       "native_code_system": "none",
       "code_provenance": "AI-assigned condition; deterministic ICD-10-CM lookup",
-      "score_availability": "Recorded per-item model scores are linked for matched questions; coverage varies by release and protocol.",
+      "score_availability": "Comparison leaderboards retain scores, denominators and source links.",
       "source_url": "https://huggingface.co/datasets/mkieffer/Medbullets"
     },
     {
@@ -67,8 +67,8 @@
       "benchmark_name": "HealthBench",
       "family": "clinical response quality and safety",
       "item_count": 5000,
-      "ingestion_status": "indexed with text withheld",
-      "access": "public; examples not republished",
+      "ingestion_status": "indexed",
+      "access": "public, MIT-licensed prompts",
       "native_code_system": "none",
       "code_provenance": "AI-assigned condition; deterministic ICD-10-CM lookup",
       "score_availability": "Recorded per-item model scores are linked for matched questions; coverage varies by release and protocol.",
@@ -92,7 +92,7 @@
       "benchmark_name": "MedHELM MIMIC-IV Billing Code",
       "family": "EHR coding",
       "item_count": 1000,
-      "ingestion_status": "candidate; item-ID and results audit required",
+      "ingestion_status": "excluded (MIMIC-derived)",
       "access": "credentialed MIMIC-derived data",
       "native_code_system": "ICD-10",
       "code_provenance": "native billing labels",
@@ -104,7 +104,7 @@
       "benchmark_name": "MIMIC-IV-Ext CDS",
       "family": "clinical decision support",
       "item_count": 9149,
-      "ingestion_status": "candidate; credentialed import required",
+      "ingestion_status": "excluded (MIMIC-derived)",
       "access": "PhysioNet credentialed access and DUA",
       "native_code_system": "ICD-9 or ICD-10 as recorded",
       "code_provenance": "native encounter diagnosis",
@@ -116,12 +116,13 @@
       "benchmark_name": "MIMIC-IV-Ext MedicalBench",
       "family": "medical concept verification and evidence grounding",
       "item_count": 405,
-      "ingestion_status": "candidate; credentialed import required",
+      "ingestion_status": "excluded (MIMIC-derived)",
       "access": "PhysioNet credentialed access and DUA",
       "native_code_system": "ICD-10",
       "code_provenance": "human-verified source codes and benchmark annotations",
       "score_availability": "gold labels and evidence spans available after authorized access; no linked results",
       "source_url": "https://physionet.org/content/mimic-iv-ext-medicalbench/1.0.0/"
     }
-  ]
+  ],
+  "index_rule": "Index only benchmarks whose license or published terms allow display of their question text. Exclude benchmarks built on MIMIC data."
 }

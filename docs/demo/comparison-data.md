@@ -2,7 +2,7 @@
 
 Choose a specialty or enter an ICD prefix, select a leaderboard, then pick a question. The score table gives the original full-protocol rank, each model’s score on the selected questions and the denominator. The answer table places models side by side. Expand an attempt to inspect the stored answer, its score and the original file or row. From the content index, **Compare models on these questions** carries the current filters into the comparison. **Compare model answers** opens a single index item. [Open the browser](https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/?view=evidence) · [Example with type 2 diabetes on MedHELM MedQA](https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/?view=evidence&icd=E11&board=medhelm-medqa-v4-0-0-test-d57c80f)
 
-## Coverage on November 29, 2026
+## Coverage on December 1, 2026
 
 | What is counted | Count |
 | --- | ---: |
@@ -11,13 +11,13 @@ Choose a specialty or enter an ICD prefix, select a leaderboard, then pick a que
 | Qualifying leaderboards, including separate configurations, metrics and splits | 323 |
 | Question IDs, distinct within release and benchmark | 94,143 |
 | Question appearances across the 323 protocols | 143,740 |
-| Appearances with question text in the public browser | 117,339 |
-| Appearances with question text in the local comparison reader | 117,339 |
+| Appearances with question text in the public browser | 136,681 |
+| Appearances with question text in the local comparison reader | 136,681 |
 | Saved attempt records for displayed systems, including cutoff ties | 982,029 |
 | Attempt records displaying an answer or parsed choice publicly | 780,304 |
-| Leaderboards with at least one ICD-coded question in any role | 107 |
-| Distinct questions in the 78,437-item index with a linked score | 64,849 |
-| Linked index question × system × protocol scores | 1,281,668 |
+| Leaderboards with at least one ICD-coded question in any role | 93 |
+| Distinct questions in the 75,597-item index with a linked score | 62,030 |
+| Linked index question × system × protocol scores | 1,234,215 |
 
 An exam question can recur across systems, releases, protocols and metrics. The public index’s **Scored** counter counts each distinct index ID once. It includes a question if any eligible system has a recorded score, including systems below the display cutoff. The neighboring validation counter tracks independent human review of the disease labels. This release has no such reviews. The original MedAgentBoard logs supply the clinical inputs for all 200 Tongji Hospital mortality items. [Released logs](https://zenodo.org/records/22299495)
 
@@ -31,12 +31,14 @@ An exam question can recur across systems, releases, protocols and metrics. The 
 ## How questions get ICD codes
 
 1. The index supplies the condition, role, code and provenance when the native evaluation question has a verified match. HealthBench matches by the original prompt ID and the index hash. Strong original matches preserve the answer, the question and its options. Further matches and newly assigned IDs follow the v2 crosswalk. The item view shows both IDs. [Identity rules and coverage](../../CHANGES_index_v2.md#item-identity-and-scores)
-2. An additional 96 native question IDs received a tested-condition label by an exact rule. The stem explicitly asks for a diagnosis and the keyed answer exactly matches one unambiguous official ICD-10-CM description. The index supplies the chapter and CCSR grouping from the same release. The lookup uses FY2026 ICD-10-CM, April 1 update, and CCSR v2026.1. [CMS code descriptions](https://www.cms.gov/files/zip/april-1-2026-code-descriptions-tabular-order.zip) · [AHRQ CCSR reference](https://hcup-us.ahrq.gov/toolssoftware/ccsr/DXCCSR-v2026-1.zip)
+2. An additional 87 native question IDs received a tested-condition label by an exact rule. The stem explicitly asks for a diagnosis and the keyed answer exactly matches one unambiguous official ICD-10-CM description. The index supplies the chapter and CCSR grouping from the same release. The lookup uses FY2026 ICD-10-CM, April 1 update, and CCSR v2026.1. [CMS code descriptions](https://www.cms.gov/files/zip/april-1-2026-code-descriptions-tabular-order.zip) · [AHRQ CCSR reference](https://hcup-us.ahrq.gov/toolssoftware/ccsr/DXCCSR-v2026-1.zip)
 3. The default disease filter selects the **tested** condition. Other roles are clinical context, ruled-out diagnosis, incorrect option and source-provided case diagnosis. **Any indexed role** includes all of them. Specialty presets select the ICD prefixes shown next to their names. A prefix covers a disease class and can span multiple clinical specialties. An independent **Publisher specialty** filter uses the labels supplied in AfriMed-QA, Real-POCQi or the named PeruMedQA specialty exam. Questions with no disease code remain browsable by leaderboard.
 
 ## Text, attribution and access
 
-Both readers display the question and available reference when the catalog records permission, with source and license links. HealthBench and MedBullets show IDs, scores and source links. The HealthBench question panel links to the ID resolver. The MIMIC-based EHRSQL, EHRFlowBench and EpiKG ClinicalBench boards retain their comparison scores and source links. They have no disease-index items. [Benchmark catalog](../../config/benchmark_catalog_v2.csv) · [Question visibility and attribution](../../CHANGES_index_v2.md#question-text-and-access)
+A benchmark enters the disease index only when its license or published terms allow display of its question text. Benchmarks built on MIMIC data stay excluded. Both readers display HealthBench prompts under MIT and link to the original prompt through the ID resolver. Both omit rubrics and ideal completions.
+
+MedBullets, both MedDialog benchmarks (healthcaremagic and icliniq), Lay summaries · med_easi (MED-EASi), HQA and HQA2 appear only in the comparison. Their 23 leaderboards retain scores, denominators and source links. Each question panel reads “Question text not licensed for display.” EHRSQL, EHRFlowBench and EpiKG ClinicalBench remain comparison-only under the MIMIC rule. [Benchmark catalog](../../config/benchmark_catalog_v2.csv) · [Question display policy and counts](../../CHANGES_text_policy.md)
 
 Question and model-output permissions are evaluated separately. Some releases supply a score and withhold the model answer. Others permit displaying an option letter or parsed answer category. A missing grade is displayed explicitly. Restricted inputs, options and previews use the same publication rules for both editions.
 
@@ -56,4 +58,4 @@ Each record in the downloadable score table carries the two item IDs, source rel
 
 ## Condition-label queue
 
-The index queue contains one row for each of the 57,744 new canonical items. These questions can be browsed while condition labels are pending. The comparison also retains the original deterministic exact-diagnosis annotations for 96 native IDs. Labeling requires a separate approval. [Queue, prompt and estimates](../../CHANGES_index_v2.md#condition-label-queue-and-estimates)
+The index queue contains one row for each of the 55,212 new canonical items. These questions can be browsed while condition labels are pending. The comparison also retains the original deterministic exact-diagnosis annotations for 87 native IDs. Labeling requires a separate approval. [Queue, prompt and estimates](../../CHANGES_index_v2.md#condition-label-queue-and-estimates)

@@ -1,8 +1,10 @@
 # Medical benchmark disease index
 
-The disease index contains **78,437 items**. It covers 56 eligible benchmarks with recorded leaderboards, plus the existing LiveClin 2025 H1 collection. The 23 evaluation releases report item-level scores on 64,849 index items. The 57,744 newly added questions are available by benchmark and are queued for condition labeling. [V2 counts and exclusions](CHANGES_index_v2.md) · [Benchmark catalog](config/benchmark_catalog_v2.csv)
+The disease index contains **75,597 distinct items across 51 benchmarks**. Fifty benchmarks have recorded leaderboards. LiveClin contributes its 2025 H1 collection. Across 23 evaluation releases, 62,030 index items have at least one linked model score. The condition-label queue contains 55,212 items. [Counts and changes](CHANGES_text_policy.md) · [Benchmark catalog](config/benchmark_catalog_v2.csv)
 
-For the original ten sources, a model assigned condition roles before deterministic ICD-10-CM and CCSR lookup. LiveClin supplies its own case diagnoses. Independent human validation of disease labels is pending.
+A benchmark enters the index only when its license or published terms allow display of its question text. Benchmarks built on MIMIC data stay excluded. The comparison retains all 323 leaderboards, including scores, denominators and source links for excluded benchmarks.
+
+Nine of the original model-labeled sources remain in the index. LiveClin supplies its own case diagnoses. Independent human validation of disease labels is pending.
 
 ## Harmonized item schema
 
@@ -68,7 +70,7 @@ other available roles are:
 
 ### 3. Inspect the expected answer and every option
 
-Open **Show question** or **Show answer options** in a result row. The expected
+Open **Show item** or **Show answer options** in a result row. The expected
 choice is green, other choices are marked incorrect, and an orange badge shows
 when an incorrect choice represents another condition.
 
@@ -83,10 +85,9 @@ view shows HealthBench items associated with `K90.0`:
 
 [Open the HealthBench K90.0 view](https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/?q=K90.0&source=HealthBench&focus=results)
 
-![HealthBench item IDs](docs/assets/05-healthbench-ids.png)
+![HealthBench prompt and ID resolver](docs/assets/05-healthbench-ids.png)
 
-HealthBench conversation text is withheld in the public explorer. The displayed
-item ID can still be resolved to the original prompt ID and pinned source row.
+Open **Show item** to read the MIT-licensed HealthBench conversation. **Compare model answers** opens its recorded scores. Both views link to the ID resolver and omit rubrics and ideal completions.
 
 ### 5. Locate a HealthBench source item
 
@@ -97,8 +98,7 @@ python3 scripts/resolve_healthbench_item.py healthbench-68ebc53be307db72
 ```
 
 The script prints the original `prompt_id`, source row, pinned dataset revision,
-raw source URL, and dataset-viewer link. Add `--show-text` only for local review;
-do not republish that text in the public explorer.
+raw source URL, and dataset-viewer link. Add `--show-text` to print the original conversation.
 
 ### 6. Run the prepared explorer locally
 
@@ -168,7 +168,6 @@ Use `--limit N` for a smoke test. This limit is recorded in the collection repor
 - **Stage 3 lookup rebuilt.** The first version used partial fuzzy matching and took the first ICD description containing the condition name, which sent "sepsis" to Salmonella sepsis, "pneumonia" to typhoid pneumonia, and "anaphylaxis" to a personal-history Z code. It now matches in this order: exact code description, the official ICD-10-CM Alphabetic Index (the coder's term-to-code lookup, pinned April 1, 2026 release), description with boilerplate such as "unspecified" removed, whole-name fuzzy match, then an embedding match accepted only at 0.70 or higher. History, screening, and encounter codes are chosen only when the condition name asks for them. Category-level codes such as G30 roll up to CCSR through their billable codes. Regression cases live in `tests/test_code_lookup.py`.
 - **Local model context raised to 8,192 tokens, output to 1,024.** The longest HealthBench prompts exceed Ollama's 4,096 default, which silently truncates the start of the prompt, where the instructions are.
 - **A malformed model reply no longer stops the full run.** After three attempts the item is recorded as `label_failed`, kept in the data, retried on the next run, and counted in the report. If the Ollama server is unreachable (for example the Mac slept), the item waits up to 30 minutes instead.
-- **Explorer hides HealthBench question text** regardless of when `items.parquet` was built.
 - **Publishing the Space needs `--deploy`.** A plain `python run.py` never creates a public repository.
 
 Run the full label pass with `caffeinate -i` so the Mac does not sleep mid-run:
@@ -197,16 +196,14 @@ Stage 5 writes redacted, explorer-only Parquet files that exclude restricted que
 
 ### Resolve a HealthBench item ID
 
-The public explorer withholds HealthBench conversation text. To map a displayed
-ID to the original prompt ID and the pinned source row, run:
+To map a displayed HealthBench ID to its original prompt ID and pinned source row, run the resolver.
 
 ```bash
 python3 scripts/resolve_healthbench_item.py healthbench-68ebc53be307db72
 ```
 
-Use `--show-text` only for local inspection. Do not republish that output in the
-public explorer.
+Use `--show-text` to include the source prompt in the output.
 
 ## Data and licensing
 
-The catalog records the question license, its evidence URL, access requirements, and any source-specific redistribution conditions. Both readers and the public item table follow the recorded question policy. The original collection report records dataset revisions and collection failures. [Question visibility](CHANGES_index_v2.md#question-text-and-access)
+The catalog records the question license, its evidence URL, access requirements, and any source-specific redistribution conditions. Both readers and the public item table follow the recorded question policy. The original collection report records dataset revisions and collection failures. [Question display policy](CHANGES_text_policy.md)

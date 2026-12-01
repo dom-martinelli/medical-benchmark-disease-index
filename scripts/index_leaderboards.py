@@ -41,6 +41,8 @@ def read_catalog():
     )
     entries = {}
     for name, row in catalog.iterrows():
+        if not row.exclusion_reason and row.text_policy not in {"show", "prompt only", "Japanese exam text"}:
+            raise ValueError(f"{name} needs permission to display question text or an exclusion reason")
         for release, benches in json.loads(row.archive_entries).items():
             for bench in benches:
                 if (release, bench) in entries:
@@ -420,15 +422,23 @@ def build(archive, logs):
         archive / "index_crosswalk.csv", dtype=str, keep_default_na=False
     )
     base_raw = pd.read_parquet(DATA / "items.parquet")
-    base_raw = base_raw[~base_raw.item_id.str.startswith("recorded-")].copy()
+    eligible_sources = (set(catalog.index) - excluded) | {"LiveClin"}
+    base_raw = base_raw[~base_raw.item_id.str.startswith("recorded-") & base_raw.source.isin(eligible_sources)].copy()
     items = pd.read_parquet(PUBLIC)
     # Original ids and LiveClin survive repeat builds. New recorded ids are
     # regenerated only from their reviewed archive identities.
     base = (
-        items[~items.item_id.str.startswith("recorded-")]
+        items[~items.item_id.str.startswith("recorded-") & items.source.isin(eligible_sources)]
         .copy()
         .set_index("item_id", verify_integrity=True)
     )
+    prompt_only = set(catalog.index[catalog.text_policy.eq("prompt only")])
+    prompt_ids = base.index[base.source.isin(prompt_only)]
+    prompts = base_raw.set_index("item_id").loc[prompt_ids, "question"].map(public_text)
+    if not prompts.fillna("").str.strip().ne("").all():
+        raise ValueError("Missing source prompt for a prompt-only item")
+    base.loc[prompt_ids, "question"] = prompts
+    base.loc[prompt_ids, "question_redistribution_allowed"] = True
     rows = assign_ids(rows.reset_index(drop=True), old_links, base_raw)
     # Text protocols can repeat the same released text across runs even when that
     # text refers to an unavailable figure. Preserve that textual evaluation identity.
@@ -462,7 +472,7 @@ def build(archive, logs):
             {m for r in group.itertuples() for m in method[r.source, r.benchmark]}
         )
         q = text_value(row.question)
-        allowed = spec.text_policy in {"show", "Japanese exam text"} and bool(q)
+        allowed = bool(q)
         if spec.text_policy == "Japanese exam text" and re.search(
             r"出典|転載|著作権|©", q
         ):
@@ -562,6 +572,9 @@ def build(archive, logs):
         for i, s in zip(all_items.item_id, all_items.source)
     ]
     hidden = ~all_items.question_redistribution_allowed
+    all_items.loc[all_items.source.isin(prompt_only), [
+        "expected_answer_key", "expected_answer", "answer_options", "wrong_option_map"
+    ]] = ["", "", "{}", "{}"]
     all_items.loc[
         hidden,
         [
@@ -613,6 +626,9 @@ def build(archive, logs):
     )
     write_parquet_atomic(links, CROSSWALK)
     write_parquet_atomic(all_items, PUBLIC)
+    coded_path = DATA / "explorer_coded.parquet"
+    coded = pd.read_parquet(coded_path)
+    write_parquet_atomic(coded[coded.item_id.isin(all_items.item_id)], coded_path)
     for name in catalog.index:
         relevant = rows[rows.name.eq(name)]
         member = set(relevant.index_item_id)

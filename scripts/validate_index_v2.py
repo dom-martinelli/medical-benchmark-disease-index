@@ -20,6 +20,8 @@ from index_leaderboards import (
     WORKSPACE,
     read_catalog,
 )
+from build_answer_browser import public_text
+from resolve_healthbench_item import index_item_id
 
 
 def validate(archive):
@@ -37,6 +39,11 @@ def validate(archive):
         items.index
     )
     excluded = set(catalog.index[catalog.exclusion_reason.ne("")])
+    assert {"MedBullets", "MedDialog · healthcaremagic", "MedDialog · icliniq",
+            "Lay summaries · med_easi", "HQA", "HQA2",
+            "EHRSQL", "EHRFlowBench", "EpiKG ClinicalBench"} <= excluded
+    assert set(catalog.index[catalog.text_policy.isin(["withhold", "MIMIC exclusion"])]) <= excluded
+    assert set(items.source).isdisjoint(excluded)
     assert set(cross.name).isdisjoint(excluded)
     queue = pd.read_parquet(QUEUE).set_index("item_id", verify_integrity=True)
     inputs = pd.read_parquet(WORKSPACE / "data/items.parquet").set_index(
@@ -73,7 +80,7 @@ def validate(archive):
     )
     assert items.loc[queue.index, "image_dependent"].equals(queue.image_dependent)
     old = set(items.index) - new
-    assert len(old) == 20693
+    assert len(old) == 20385
     assert (
         set(
             pd.read_parquet(
@@ -83,9 +90,18 @@ def validate(archive):
         <= old
     )
     hidden = items[~items.question_redistribution_allowed]
-    assert set(items.index[items.source.isin(["HealthBench", "MedBullets"])]) <= set(
-        hidden.index
-    )
+    health = items[items.source.eq("HealthBench")]
+    assert len(health) == 5000 and health.question_redistribution_allowed.all()
+    assert health[["expected_answer", "expected_answer_key"]].eq("").all().all()
+    assert health[["answer_options", "wrong_option_map"]].eq("{}").all().all()
+    bank = pd.read_parquet(archive / "data/healthbench/items.parquet", columns=["item_id", "question"])
+    for record in bank.itertuples(index=False):
+        turns = [t for t in json.loads(record.question) if t["content"].strip()]
+        if len(turns) == 1 and turns[0]["role"] == "user":
+            prompt = turns[0]["content"]
+        else:
+            prompt = "\n\n".join(f"[{t['role'].upper()}] {t['content']}" for t in turns)
+        assert health.at[index_item_id(record.item_id), "question"] == public_text(prompt.strip()), record.item_id
     assert (
         hidden[["question", "expected_answer", "expected_answer_key"]]
         .eq("")
@@ -100,6 +116,7 @@ def validate(archive):
         .all()
     )
     groups = items.benchmark_memberships.map(json.loads).explode()
+    assert set(groups) == (set(catalog.index) - excluded) | {"LiveClin"}
     for name, spec in catalog.iterrows():
         native = cross[cross.name.eq(name)]
         assert (
@@ -114,6 +131,7 @@ def validate(archive):
     )
     assert set(evidence.item_id) == expected_scored
     n_attempts = n_grades = n_native = 0
+    excluded_native_counts = {name: 0 for name in excluded}
     for source, defs in boards.groupby("source", sort=True):
         df = pd.read_parquet(
             archive / "data" / source / "responses.parquet",
@@ -127,7 +145,7 @@ def validate(archive):
         df["name"] = [entries[source, b] for b in df.benchmark]
         skipped = df[df.name.isin(excluded)]
         for name, g in skipped.groupby("name"):
-            assert g.item_id.nunique() == int(catalog.at[name, "item_count"])
+            excluded_native_counts[name] += len(g[["benchmark", "item_id"]].drop_duplicates())
         df = df[~df.name.isin(excluded)]
         links = cross[cross.source.eq(source)]
         assert set(
@@ -168,6 +186,7 @@ def validate(archive):
         n_grades += int(df.score.notna().sum())
         n_native += len(links)
     assert n_grades == evidence.n_scored_attempts.sum()
+    assert all(n == int(catalog.at[name, "item_count"]) for name, n in excluded_native_counts.items())
     print(
         f"{len(pairs)} entries; {len(catalog)} canonical benchmarks; {len(excluded)} excluded."
     )

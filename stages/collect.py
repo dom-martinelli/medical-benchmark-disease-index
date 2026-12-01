@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import re
 from dataclasses import dataclass
 from datetime import date
+from functools import cache
 from typing import Any, Callable, Iterator
 
 import pandas as pd
@@ -13,7 +15,7 @@ from urllib3.util.retry import Retry
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.neighbors import NearestNeighbors
 
-from .common import CHECKPOINTS, DATA, append_jsonl, append_log, ensure_dirs, read_jsonl, write_parquet_atomic
+from .common import CHECKPOINTS, DATA, ROOT, append_jsonl, append_log, ensure_dirs, read_jsonl, write_parquet_atomic
 
 VIEWER = "https://datasets-server.huggingface.co"
 HF_API = "https://huggingface.co/api/datasets"
@@ -217,19 +219,21 @@ def _stable_id(source: str, split: str, question: str, source_record_id: str = "
     return f"{slug}-{digest}"
 
 
+@cache
+def _catalog_question_permissions() -> dict[str, bool]:
+    with (ROOT / "config/benchmark_catalog_v2.csv").open(encoding="utf-8", newline="") as handle:
+        return {
+            row["benchmark"].casefold(): not row["exclusion_reason"] and row["text_policy"] in {"show", "prompt only"}
+            for row in csv.DictReader(handle)
+        }
+
+
 def _redistribution_allowed(license_name: str, source: str = "") -> bool:
-    # HealthBench's maintainers explicitly request that examples not be exposed
-    # publicly, to reduce leakage into model training corpora. Honor that
-    # source-specific request independently of the repository's MIT license.
-    if source.strip().casefold() == "healthbench":
-        return False
-    # Hugging Face mirror metadata can lose the parent's license. MedQA's
-    # bigbio mirror says "unknown", but the original release (jind11/MedQA) is
-    # MIT, and the mirror's text is identical to it (lineage audit 2026-09-14).
-    # Medbullets has no license on the mirror or on HanjieChen/ChallengeClinicalQA,
-    # so it stays withheld.
-    if source.strip().casefold() == "medqa":
-        return True
+    # Use the reviewed source terms for the original collection, including mirror datasets.
+    name = source.strip().casefold()
+    permissions = _catalog_question_permissions()
+    if name in permissions:
+        return permissions[name]
     values = {x.strip().casefold() for x in license_name.split(",")}
     return bool(values & {
         "mit", "apache-2.0", "apache 2.0", "cc-by-4.0", "cc0-1.0",
@@ -376,8 +380,8 @@ def run(limit: int | None = None) -> pd.DataFrame:
         "",
         "PubMedQA's labeled subset exposes only a train split, so it is included as a documented exception to the test/validation rule. "
         "MedBullets op4 and op5 are derived versions of the same parent questions; only op5 is retained so explanations attach to one parent row. "
-        "Sources with unknown or absent license metadata are retained, but their question text is suppressed in the explorer. "
-        "HealthBench text is also suppressed to honor the source maintainers' request not to reproduce examples publicly.",
+        "The explorer excludes benchmarks without permission to display question text. "
+        "The explorer displays MIT-licensed HealthBench prompts.",
         "",
         f"Near-duplicate flagging found {int((df['near_duplicate_item_ids'] != '[]').sum()):,} rows with at least one cross-source text match at cosine similarity 0.94 or higher. Both rows are retained.",
     ]

@@ -34,7 +34,7 @@
   function manifest(base){
     return new Promise((yes,no)=>{
       manifestCallback=key=>yes(packet(base,key));
-      loadScript(base+'manifest.js',no);
+      loadScript(base+'manifest.js?v=20261201',no);
     });
   }
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
@@ -273,7 +273,8 @@
           box.append(sourceLink(indexed.href,"Open this item in the disease index"));
           if(board.source==="healthbench")box.append(document.createTextNode(" · "),sourceLink(new URL("../#healthbench",location.href).href,"HealthBench ID resolver"));
         }
-        box.append(el('div','cmp-question',q?asText(q):'Question text is unavailable in this edition.'));
+        const missingText = board.text_policy === 'withhold' ? 'Question text not licensed for display.' : 'Question text is unavailable in this edition.';
+        box.append(el('div','cmp-question',q?asText(q):missingText));
         if(reg?.[1]?.length){
           const labs=reg[1].map(i=>cat.labels[i]);box.append(el('p','cmp-labels',labs.map(labelText).join(' · ')));
           const p=el('details','cmp-reference');p.append(el('summary','','ICD label provenance'));

@@ -215,7 +215,7 @@ def _static_payload(items: pd.DataFrame, coded: pd.DataFrame, catalog: dict) -> 
             "k": str(row.expected_answer_key), "o": options, "w": wrong,
             "n": (
                 f"Question source · {row.license}"
-                if allowed else ("HealthBench requests that prompts stay offline." if row.source == "HealthBench" else f"Question text withheld · {row.license or 'unknown'}")
+                if allowed else f"Question text withheld · {row.license or 'unknown'}"
             ),
             "t": str(row.clinical_task), "g": str(row.care_setting), "u": str(row.user_role),
             "f": str(row.response_format), "e": str(row.evaluation_method),
@@ -280,7 +280,7 @@ def write_v2():
             records.append(dict(benchmark_name="LiveClin",family="Longitudinal clinical cases",observed_count=0,item_count=int(items.source.eq("LiveClin").sum()),
                 ingestion_status="indexed",exclusion_reason="",access="public",license="CC BY-NC-SA 4.0",source_url=entry["source_url"],
                 releases="",reference="yes",scored_items=0,image_dependent="no"))
-    payload = _static_payload(items,coded,{"last_verified":"2026-11-29","benchmarks":records})
+    payload = _static_payload(items,coded,{"last_verified":"2026-12-01","benchmarks":records})
     payload["schema_version"] = "2.2"
     # Keep each static resource small. Content addressing also permits safe local rebuilds.
     serialized = payload.pop("items")

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Resolve a benchmark-index HealthBench item ID to its source record.
 
-The public explorer intentionally withholds HealthBench conversation text. Its
-displayed item ID is a deterministic hash of the original HealthBench
+The displayed item ID is a deterministic hash of the original HealthBench
 ``prompt_id``. This script scans the pinned source JSONL, reproduces that hash,
 and reports the matching source row and prompt ID.
 """
@@ -54,7 +53,7 @@ def main() -> int:
     parser.add_argument(
         "--show-text",
         action="store_true",
-        help="Print the source prompt locally. Do not republish it in the public explorer.",
+        help="Print the source prompt.",
     )
     args = parser.parse_args()
 
@@ -79,7 +78,6 @@ def main() -> int:
     if args.show_text:
         print("\nLocal source prompt:")
         print(json.dumps(row.get("prompt", []), ensure_ascii=False, indent=2))
-        print("\nDo not copy this text into the public explorer.", file=sys.stderr)
     return 0
 
 

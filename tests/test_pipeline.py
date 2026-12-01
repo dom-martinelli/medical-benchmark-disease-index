@@ -50,9 +50,11 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(_redistribution_allowed("apache-2.0"))
         self.assertTrue(_redistribution_allowed("cc-by-nc-sa-4.0"))
         self.assertFalse(_redistribution_allowed("unknown"))
-        self.assertFalse(_redistribution_allowed("mit", "HealthBench"))
+        self.assertTrue(_redistribution_allowed("mit", "HealthBench"))
         self.assertTrue(_redistribution_allowed("unknown", "MedQA"))
         self.assertFalse(_redistribution_allowed("unknown", "MedBullets"))
+        self.assertFalse(_redistribution_allowed("apache-2.0", "HQA"))
+        self.assertFalse(_redistribution_allowed("cc-by-4.0", "EHRSQL"))
 
     def test_expected_answer_text(self):
         self.assertEqual(expected_answer_text('{"A":"alpha","B":"beta"}', "B"), "beta")

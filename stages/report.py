@@ -112,27 +112,20 @@ def prepare_explorer_data(items: pd.DataFrame, coded: pd.DataFrame) -> None:
         "item_id", "question", "options", "answer_key", "has_answer_key",
         "question_redistribution_allowed", "license",
     ]
-    explorer_items = items[item_columns].copy()
-    # Recompute from the current rule rather than trusting the stored column,
-    # which predates the HealthBench no-exposure request in older collections.
-    explorer_items["question_redistribution_allowed"] = [
+    eligible = [
         _redistribution_allowed(str(lic or ""), str(src)) for lic, src in zip(items["license"], items["source"])
     ]
-    explorer_items.loc[~explorer_items["question_redistribution_allowed"], "question"] = (
-        "[Question text withheld because redistribution permission is unclear.]"
-    )
+    explorer_items = items.loc[eligible, item_columns].copy()
+    coded = coded[coded.item_id.isin(explorer_items.item_id)]
+    explorer_items["question_redistribution_allowed"] = True
     explorer_items["expected_answer_key"] = explorer_items["answer_key"].fillna("").astype(str)
     explorer_items["expected_answer"] = [
         expected_answer_text(options, key)
         for options, key in zip(explorer_items["options"], explorer_items["answer_key"])
     ]
     no_key = ~explorer_items["has_answer_key"].astype(bool)
-    withheld = (~explorer_items["question_redistribution_allowed"]) & (~no_key)
     explorer_items.loc[no_key, ["expected_answer_key", "expected_answer"]] = [
         "", "[No public expected answer provided.]"
-    ]
-    explorer_items.loc[withheld, ["expected_answer_key", "expected_answer"]] = [
-        "", "[Expected answer withheld because redistribution permission is unclear.]"
     ]
     wrong_rows = coded[coded["role"].eq("wrong_option")][
         ["item_id", "condition_name", "supporting_quote"]
@@ -151,8 +144,8 @@ def prepare_explorer_data(items: pd.DataFrame, coded: pd.DataFrame) -> None:
             explorer_items["item_id"], explorer_items["options"], explorer_items["answer_key"]
         )
     ]
-    explorer_items.loc[~explorer_items["question_redistribution_allowed"], "answer_options"] = "{}"
-    explorer_items.loc[~explorer_items["question_redistribution_allowed"], "wrong_option_map"] = "{}"
+    prompt_only = items.loc[explorer_items.index, "source"].eq("HealthBench")
+    explorer_items.loc[prompt_only, ["expected_answer_key", "expected_answer", "answer_options", "wrong_option_map"]] = ["", "", "{}", "{}"]
     explorer_items = explorer_items.drop(columns=["options", "answer_key", "has_answer_key"])
     explorer_items.to_parquet(DATA / "explorer_items.parquet", index=False)
     coded_columns = [
@@ -247,7 +240,7 @@ Among the {len(validation):,} items with valid second-model output, the two mode
 
 The index cannot recover answer keys that benchmark publishers did not release. It therefore preserves {int((~items['has_answer_key']).sum()):,} such items but does not pretend their correct answer is known. The mapping stage left {unmatched:,} of {condition_rows:,} condition rows unmatched ({unmatched / condition_rows if condition_rows else 0:.1%}); these conditions remain in the data and can be audited rather than disappearing from coverage estimates. {failed_items:,} items could not be labeled after repeated attempts; they are kept in the index, flagged `label_failed`, and excluded from disease counts only. Fuzzy and embedding matches are reproducible lookup results, but they can still select a clinically broader or narrower code than a human coder would choose.
 
-Automatic agreement does not establish validity because language models can share errors or training data. The clinician disagreement review is therefore the most useful next quality check. Benchmark composition also reflects what dataset creators chose to publish, the availability of public keys and licenses, and the conventions of ICD-10-CM and CCSR. The explorer suppresses question text from sources whose current dataset cards do not clearly permit redistribution; it shows item identifiers and derived labels instead.
+Automatic agreement does not establish validity because language models can share errors or training data. The clinician disagreement review is therefore the most useful next quality check. Benchmark composition also reflects what dataset creators chose to publish, the availability of public keys and licenses, and the conventions of ICD-10-CM and CCSR. The explorer indexes benchmarks whose license or published terms allow display of the question text. Benchmarks built on MIMIC data are excluded.
 
 ## Data availability and reproducibility
 
