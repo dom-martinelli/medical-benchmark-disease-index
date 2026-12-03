@@ -34,7 +34,7 @@
   function manifest(base){
     return new Promise((yes,no)=>{
       manifestCallback=key=>yes(packet(base,key));
-      loadScript(base+'manifest.js?v=20261201',no);
+      loadScript(base+'manifest.js?v=20261203',no);
     });
   }
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
@@ -188,7 +188,7 @@
         c.metric.textContent=b.metric.replaceAll('_',' ')+(b.unit==='points'?' / '+b.scale:'')+(b.higher?'':' · lower is better')+' · '+human(b.ranked)+' ranked systems';
         c.method.replaceChildren(el('p','',b.method),sourceLink(b.url,'Original evaluation release ↗'));
         if(b.license)c.method.append(' · ',sourceLink(b.license[1],b.license[0]));
-        c.method.append(el('p','cmp-note','ICD labels come from verified links to the disease index or explicit diagnosis questions with an exact CMS match to the keyed answer. Specialty presets select the ICD prefixes in their names. Publisher specialties use the source’s own tags. The existing disease labels have no independent human validation in this release.'),sourceLink(new URL('comparison-data.md',location.href).href,'Data coverage, scoring and access ↗'));
+        c.method.append(el('p','cmp-note','Conditions are named from the question text and coded by searching the official ICD-10-CM April 1, 2026 code set; a code that is not in the code set is left blank. An additional comparison rule matches a diagnosis question’s keyed answer to an exact code description. Specialty presets select the ICD prefixes in their names. Publisher specialties use the source’s own tags. The existing disease labels have no independent human validation in this release.'),sourceLink(new URL('comparison-data.md',location.href).href,'Data coverage, scoring and access ↗'));
         renderMeans();listQuestions();
       }catch(e){if(ticket===boardTicket)fail(e);}
     }
@@ -271,8 +271,8 @@
           const indexed=new URL(location.href);indexed.search="";indexed.hash="";indexed.searchParams.set("item",reg[0]);
           indexed.searchParams.set("view","content");indexed.searchParams.set("expand","question");
           box.append(sourceLink(indexed.href,"Open this item in the disease index"));
-          if(board.source==="healthbench")box.append(document.createTextNode(" · "),sourceLink(new URL("../#healthbench",location.href).href,"HealthBench ID resolver"));
         }
+        if(board.source==="healthbench")box.append(sourceLink(new URL("../#healthbench",location.href).href,"HealthBench ID resolver"));
         const missingText = board.text_policy === 'withhold' ? 'Question text not licensed for display.' : 'Question text is unavailable in this edition.';
         box.append(el('div','cmp-question',q?asText(q):missingText));
         if(reg?.[1]?.length){

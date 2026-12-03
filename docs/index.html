@@ -100,7 +100,7 @@
       <div>
         <p class="eyebrow">Reproducible tutorial + live demo</p>
         <h1>See which diseases medical benchmarks actually cover.</h1>
-        <p class="lede">Search benchmark items by condition, disease code, benchmark, clinical task, setting, response format, and condition role. Inspect expected answers and distractors, then see separately whether item-level model evidence exists.</p>
+        <p class="lede">Search benchmark items by condition, disease code, benchmark, clinical task, setting, response format, and condition role. Inspect expected answers and distractors. Of the indexed questions, 29,838 have a linked score. The comparison retains all 323 leaderboards.</p>
         <div class="actions">
           <a class="button primary" href="demo/">Open the live demo →</a>
           <a class="button secondary" href="https://github.com/dom-martinelli/medical-benchmark-disease-index">View scripts on GitHub</a>
@@ -108,8 +108,8 @@
       </div>
       <aside class="hero-card" aria-label="Current index summary">
         <h2>Current indexed collection</h2>
-        <div class="metric"><strong>75,597</strong><span>indexed benchmark items</span></div>
-        <div class="metric"><strong>51</strong><span>indexed benchmarks, including LiveClin</span></div>
+        <div class="metric"><strong>42,865</strong><span>indexed benchmark items</span></div>
+        <div class="metric"><strong>23</strong><span>indexed benchmarks, including LiveClin</span></div>
         <div class="metric"><strong>5</strong><span>condition roles, including native case diagnosis</span></div>
       </aside>
     </div>
@@ -126,8 +126,8 @@
         <a class="quick" href="demo/?q=K90.0&expand=answers&focus=results">
           <div><span class="tag">Answer inspection</span><h3>Celiac disease · K90.0</h3><p>Open expected answers, all choices, and wrong-option annotations.</p></div><span class="arrow">↗</span>
         </a>
-        <a class="quick" href="demo/?q=K90.0&source=HealthBench&focus=results">
-          <div><span class="tag">Source lookup</span><h3>HealthBench · K90.0</h3><p>Read a conversation and trace its ID to the pinned source row.</p></div><span class="arrow">↗</span>
+        <a class="quick" href="demo/?view=evidence&amp;board=healthbench-healthbench-unadjusted-gpt-4-1-d494ef1&amp;nativeItem=09583fec-46bd-4a79-a524-94261baa875d">
+          <div><span class="tag">Source lookup</span><h3>HealthBench leaderboard</h3><p>Read a conversation and trace its ID to the pinned source row.</p></div><span class="arrow">↗</span>
         </a>
       </div>
     </section>
@@ -139,7 +139,7 @@
       </div>
       <div class="walkthrough">
         <article class="step">
-          <div class="step-copy"><span class="step-no">1</span><h3>Start with an ICD code</h3><p>Open the explorer and type <code>Q96</code> for Turner syndrome or <code>K90.0</code> for celiac disease. The search matches both model-assigned condition names and mapped ICD-10-CM codes.</p><a href="demo/?q=Q96&focus=results">Run Q96 →</a></div>
+          <div class="step-copy"><span class="step-no">1</span><h3>Start with an ICD code</h3><p>Open the explorer and type <code>Q96</code> for Turner syndrome or <code>K90.0</code> for celiac disease. The search matches condition names and mapped ICD-10-CM codes.</p><a href="demo/?q=Q96&focus=results">Run Q96 →</a></div>
           <figure class="shot"><img src="assets/01-home.png" alt="Medical benchmark disease index home screen with condition and code search filters"><figcaption>The opening explorer screen and its content filters.</figcaption></figure>
         </article>
         <article class="step">
@@ -173,18 +173,18 @@
     <section class="shell" id="healthbench" aria-labelledby="hb-heading">
       <div class="section-head">
         <h2 id="hb-heading">How to locate a HealthBench source item.</h2>
-        <p>The explorer and comparison view display HealthBench’s MIT-licensed prompts. Both omit rubrics and ideal completions. The resolver maps the displayed hash to the original prompt ID and pinned source row.</p>
+        <p>HealthBench appears in the comparison view with its MIT-licensed prompts, model scores and source links. Copy the prompt ID above the question to locate its pinned source row.</p>
       </div>
       <div class="step">
         <div class="step-copy">
           <span class="step-no">1</span>
           <h3>Copy the displayed item ID</h3>
-          <p>For example: <code>healthbench-68ebc53be307db72</code>.</p>
+          <p>For example: <code>09583fec-46bd-4a79-a524-94261baa875d</code>.</p>
           <div class="codebox"><button class="copy" type="button">Copy</button><pre>python3 scripts/resolve_healthbench_item.py \
-  healthbench-68ebc53be307db72</pre></div>
+  09583fec-46bd-4a79-a524-94261baa875d</pre></div>
           <p>The command prints the original <code>prompt_id</code>, 1-based source row, pinned revision, raw source URL, and viewer link. Add <code>--show-text</code> to print the source conversation.</p>
         </div>
-        <figure class="shot"><img src="assets/05-healthbench-ids.png" alt="A HealthBench conversation with its item ID and source links"><figcaption>Open “Show item” to read the prompt. Use the resolver to find its source row.</figcaption></figure>
+        <figure class="shot"><img src="assets/05-healthbench-ids.png" alt="A HealthBench conversation with its item ID and source links"><figcaption>The comparison shows the original prompt ID above the HealthBench conversation.</figcaption></figure>
       </div>
     </section>
 
@@ -208,15 +208,15 @@ python app.py</pre></div>
           <h3>Rebuild the explorer from its item table</h3>
           <div class="codebox"><button class="copy" type="button">Copy</button><pre>python scripts/rebuild_public_explorer.py
 python -m http.server 55290 --bind 127.0.0.1 --directory docs</pre></div>
-          <p>Keep the server running and open <a href="http://127.0.0.1:55290/demo/">the local explorer</a>. It includes 55,212 items awaiting condition labels.</p>
+          <p>Keep the server running and open <a href="http://127.0.0.1:55290/demo/">the local explorer</a>. It includes 12,626 questions awaiting condition labels.</p>
         </article>
       </div>
     </section>
 
     <section class="shell" aria-labelledby="limits-heading">
-      <div class="section-head"><h2 id="limits-heading">What the index does and does not claim.</h2><p>Condition and role labels for nine indexed sources were assigned by an AI model and were not reviewed by a clinician. LiveClin's case diagnosis comes from its native ICD-10 field. Content coverage and model-performance evidence remain separate layers.</p></div>
+      <div class="section-head"><h2 id="limits-heading">What the index does and does not claim.</h2><p>Conditions are named from the question text and coded by searching the official ICD-10-CM April 1, 2026 code set; a code that is not in the code set is left blank. LiveClin's case diagnosis comes from its native ICD-10 field. Content coverage and model-performance evidence remain separate layers.</p></div>
       <div class="sources">
-        <div class="definition">The index includes a benchmark only when its license or published terms allow display of its question text. Benchmarks built on MIMIC data stay excluded. Each indexed item records its task, setting, user role, response format, evaluation method, reference standard, condition roles, code provenance, expected answers where available, and source links.</div>
+        <div class="definition">The index includes English clinical or medical questions from peer-reviewed sources that permit display. Questions must be answerable from text. Mixed-language MMLU sources contribute their English items. <a href="benchmark_selection_protocol.md">Read the selection protocol</a>. Benchmarks built on MIMIC data stay excluded. Each indexed item records its task, setting, user role, response format, evaluation method, reference standard, condition roles, code provenance, expected answers where available, and source links.</div>
         <div class="definition"><strong>Recorded model answers and scores.</strong> Select a leaderboard and filter its questions by ICD code, chapter, or condition role. <a href="demo/?view=evidence">Compare model answers</a>.</div>
       </div>
     </section>

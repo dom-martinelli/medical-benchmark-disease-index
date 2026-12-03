@@ -1,0 +1,8 @@
+step,questions,sources,detail
+start: indexed questions,75597,51.0,
+A. source paper is a preprint only,-10009,,HealthBench 5000; KorMedMCQA 3009; IgakuQA 2000
+B. source paper not yet verified by hand,-3139,,Real-POCQi 620; MMOral-OPG 491; ICPC-2 code selection 435; MTSamples 427; MEQS 200; TJH mortality 200; MTSamples Procedures 128; Lay summaries · PLABA 100; Lay summaries · cochrane 100; Lay summaries · elife 100; Lay summaries · plos_genetics 100; HIVMedQA 63; MMMU · Clinical Medicine 35; MMMU · Basic Medical Science 35; MMMU · Public Health 35; MMMU · Diagnostics and Laboratory Medicine 35; MMMU · Pharmacy 35
+C. question is not in English,-16786,,PeruMedQA 8380; MMLU clinical knowledge 3150; CSEDB 2069; MMLU virology 2004; MMLU college medicine 1183
+D. item is not a question about a patient or clinical knowledge,-1287,,MedHallu 1000; RaceBias 167; ACI-Bench 120
+E. question needs an image to answer,-1511,,LiveClin 509; MTBBench HANCOCK 390; VQA-RAD 200; PathVQA 200; MedQA 69; MEDEC 61; AfriMed-QA (MCQ) 58; MedCalc-Bench 22; MedMCQA 1; MedXpertQA Reasoning 1
+included,42865,23.0,AfriMed-QA (MCQ) 14267; LiveClin 6096; MedMCQA 4463; AfriMed-QA (short answer) 4298; MedQA 2722; MedXpertQA Reasoning 1958; MMLU-Pro Health 1184; PubMedQA 1149; HeadQA 1000; MedCalc-Bench 978; MedExQA 936; MedicationQA 689; MedXpertQA Understanding 677; MEDEC 536; MMLU clinical knowledge 459; MMLU professional medicine 303; MMLU college medicine 285; MMLU medical 252; MTBBench MSK 183; MEDIQA-QA 150; MMLU anatomy 149; MMLU medical genetics 111; MMLU virology 20

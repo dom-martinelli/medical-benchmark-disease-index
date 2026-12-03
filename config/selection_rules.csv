@@ -1,0 +1,31 @@
+benchmark,applies_to,reason
+HealthBench,all,preprint_only
+KorMedMCQA,all,preprint_only
+IgakuQA,all,preprint_only
+Real-POCQi,all,source_paper_unverified
+HIVMedQA,all,source_paper_unverified
+ICPC-2 code selection,all,source_paper_unverified
+MMOral-OPG,all,source_paper_unverified
+TJH mortality,all,source_paper_unverified
+MEQS,all,source_paper_unverified
+MTSamples,all,source_paper_unverified
+MTSamples Procedures,all,source_paper_unverified
+Lay summaries · cochrane,all,source_paper_unverified
+Lay summaries · elife,all,source_paper_unverified
+Lay summaries · med_easi,all,source_paper_unverified
+Lay summaries · PLABA,all,source_paper_unverified
+Lay summaries · plos_genetics,all,source_paper_unverified
+MMMU · Basic Medical Science,all,source_paper_unverified
+MMMU · Clinical Medicine,all,source_paper_unverified
+MMMU · Diagnostics and Laboratory Medicine,all,source_paper_unverified
+MMMU · Pharmacy,all,source_paper_unverified
+MMMU · Public Health,all,source_paper_unverified
+PeruMedQA,all,not_english
+CSEDB,all,not_english
+MedHallu,all,not_patient_question
+RaceBias,all,not_patient_question
+ACI-Bench,all,not_patient_question
+MMLU clinical knowledge,non_english_text,not_english
+MMLU college medicine,non_english_text,not_english
+MMLU virology,non_english_text,not_english
+*,image_dependent,needs_image

@@ -39,9 +39,11 @@ def read_catalog():
     catalog = pd.read_csv(CATALOG, dtype=str, keep_default_na=False).set_index(
         "benchmark", verify_integrity=True
     )
+    if "text_exclusion_reason" not in catalog:
+        catalog["text_exclusion_reason"] = catalog.exclusion_reason
     entries = {}
     for name, row in catalog.iterrows():
-        if not row.exclusion_reason and row.text_policy not in {"show", "prompt only", "Japanese exam text"}:
+        if not row.text_exclusion_reason and row.text_policy not in {"show", "prompt only", "Japanese exam text"}:
             raise ValueError(f"{name} needs permission to display question text or an exclusion reason")
         for release, benches in json.loads(row.archive_entries).items():
             for bench in benches:
@@ -415,7 +417,7 @@ def write_private_items(base_raw, public, jobs):
 def build(archive, logs):
     catalog, entries = read_catalog()
     boards, observed = read_archive(archive, catalog, entries, logs)
-    excluded = set(catalog.index[catalog.exclusion_reason.ne("")])
+    excluded = set(catalog.index[catalog.text_exclusion_reason.ne("")])
     rows = observed[~observed.name.isin(excluded)].copy()
     rows["image"] = [visual_input(r, catalog) for r in rows.itertuples(index=False)]
     old_links = pd.read_csv(
@@ -630,6 +632,8 @@ def build(archive, logs):
     coded = pd.read_parquet(coded_path)
     write_parquet_atomic(coded[coded.item_id.isin(all_items.item_id)], coded_path)
     for name in catalog.index:
+        if not json.loads(catalog.at[name, "archive_entries"]):
+            continue
         relevant = rows[rows.name.eq(name)]
         member = set(relevant.index_item_id)
         if name not in excluded:

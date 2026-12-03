@@ -223,7 +223,7 @@ def _stable_id(source: str, split: str, question: str, source_record_id: str = "
 def _catalog_question_permissions() -> dict[str, bool]:
     with (ROOT / "config/benchmark_catalog_v2.csv").open(encoding="utf-8", newline="") as handle:
         return {
-            row["benchmark"].casefold(): not row["exclusion_reason"] and row["text_policy"] in {"show", "prompt only"}
+            row["benchmark"].casefold(): not row.get("text_exclusion_reason", row["exclusion_reason"]) and row["text_policy"] in {"show", "prompt only"}
             for row in csv.DictReader(handle)
         }
 

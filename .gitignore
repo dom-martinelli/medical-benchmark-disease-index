@@ -20,6 +20,9 @@ review/
 space_repo/
 *.csv
 !config/benchmark_catalog_v2.csv
+!config/selection_rules.csv
+!config/benchmark_peer_review_FIRST_PASS.csv
+!docs/selection_flow_counts.csv
 *.xlsx
 
 # The public browser demo is published from docs/demo.

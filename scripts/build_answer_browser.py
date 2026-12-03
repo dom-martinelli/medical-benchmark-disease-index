@@ -190,8 +190,12 @@ def build(archive, local, public, classification_workspace=None):
     for folder in [local,public]:
         folder.mkdir(parents=True,exist_ok=True)
     data = ROOT/'data'
-    index = pd.read_parquet(data/'explorer_items.parquet').set_index('item_id').to_dict('index')
+    from selection_flow import RULES, selection_reasons
+    candidates = pd.read_parquet(data/'explorer_items.parquet').set_index('item_id')
+    eligible = set(candidates.index[selection_reasons(candidates, pd.read_csv(RULES)).eq("")])
+    index = candidates.to_dict('index')
     coded = pd.read_parquet(data/'explorer_coded.parquet')
+    annotated = set(coded.item_id)
     descriptions = official_descriptions(data)
     names = official_names(descriptions,coded)
     extensions = {}
@@ -235,8 +239,8 @@ def build(archive, local, public, classification_workspace=None):
             if src=='perumedqa' and isinstance(tags,dict):
                 exam=unicodedata.normalize('NFC',str(tags.get('exam_file','')))
                 if exam and not exam.startswith('Prueba '):specialty=exam
-            tags_for_item=list(inherited.get(canonical,()))
-            if canonical.startswith('recorded-') and not tags_for_item and isinstance(r.question,str) and DIAGNOSIS.search(r.question[-230:]) and clean(r.options):
+            tags_for_item=list(inherited.get(canonical,())) if canonical in eligible else []
+            if canonical in eligible and canonical not in annotated and canonical.startswith('recorded-') and isinstance(r.question,str) and DIAGNOSIS.search(r.question[-230:]) and clean(r.options):
                 target=reference_text(r.reference,r.options)
                 native=names.get(textkey(target)) if target else None
                 if native:
@@ -244,14 +248,14 @@ def build(archive, local, public, classification_workspace=None):
                     tags_for_item.append((code,target,'tested',chapter,category,'Diagnosis question and keyed answer exactly match a CMS ICD-10-CM description'))
                     ext_count+=1
             extension = extensions.get((src, r.benchmark, r.item_id))
-            if extension and canonical.startswith('recorded-') and not tags_for_item:
+            if extension and canonical in eligible and canonical not in annotated and not tags_for_item:
                 expected_id, extra_tags = extension
                 if question_id(r.question, r.options, r.reference) != expected_id:
                     raise ValueError(f"Archived classifier input changed for {src}/{r.benchmark}/{r.item_id}")
                 tags_for_item.extend(extra_tags)
             label_ids=[labels.setdefault(tuple(str(x) for x in lab),len(labels)) for lab in tags_for_item]
             if canonical or label_ids or specialty:
-                registry[qi]=[canonical,label_ids,specialty]
+                registry[qi]=[canonical if canonical in eligible else '',label_ids,specialty]
             lookup[(r.benchmark,r.item_id)]=(qi,r,canonical)
         ds=pd.read_parquet(folder/'responses.parquet')
         grouped=ds.groupby(['benchmark','protocol'],sort=False)
@@ -311,7 +315,7 @@ def build(archive, local, public, classification_workspace=None):
                 local_items=[]; public_items=[]
                 for iid in ids[start:start+PAGE]:
                     _,it,canon=lookup[b.benchmark,iid]
-                    allowed = bool(canon and not task.exclusion_reason and index[canon]['question_redistribution_allowed'])
+                    allowed = bool(canon and not task.text_exclusion_reason and index[canon]['question_redistribution_allowed'])
                     prompt_only = task.text_policy == 'prompt only'
                     public_q = (index[canon]['question'] if prompt_only else public_text(clean(it.question))) if allowed else None
                     for destination in (local,public):
@@ -358,15 +362,16 @@ def build(archive, local, public, classification_workspace=None):
     evaluations=pd.concat(evaluation_frames,ignore_index=True)
     if evaluations.duplicated(['run_id','item_id','metric_name']).any():raise ValueError('Duplicate scored evaluation')
     output=data/'explorer_evaluations.parquet'
-    evaluations.to_parquet(output.with_suffix('.tmp'),index=False,compression='zstd')
-    output.with_suffix('.tmp').replace(output)
+    if not output.exists() or not pd.read_parquet(output).equals(evaluations.reset_index(drop=True)):
+        evaluations.to_parquet(output.with_suffix('.tmp'),index=False,compression='zstd')
+        output.with_suffix('.tmp').replace(output)
     for edition,out in [('local',local),('public',public)]:
-        payload=dict(boards=catalogs[edition],labels=list(labels),registry=registry,scored=sorted(scored_ids),date='2026-12-01')
+        payload=dict(boards=catalogs[edition],labels=list(labels),registry=registry,scored=sorted(scored_ids & eligible),date='2026-12-03')
         name=summary_packet(out,edition,payload);used[out].add(name)
         for old in out.glob('*.js'):
             if old.name!='manifest.js' and re.fullmatch(r'(?:a|b|catalog)-[0-9a-f]{14}',old.stem) and old.stem not in used[out]:
                 old.unlink()
-    print(f'{len(boards)} boards, {len(evaluations):,} linked model-item results, {len(scored_ids):,} indexed items with scores, {ext_count:,} native question IDs with additional exact diagnosis labels.')
+    print(f'{len(boards)} boards, {len(evaluations):,} linked model-item results, {len(scored_ids & eligible):,} selected index items with scores, {ext_count:,} native question IDs with additional exact diagnosis labels.')
     print(f'{sum(bool(v[1]) for v in registry.values()):,} coded release-specific items.')
 
 if __name__=='__main__':

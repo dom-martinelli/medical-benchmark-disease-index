@@ -22,6 +22,10 @@ from index_leaderboards import (
 )
 from build_answer_browser import public_text
 from resolve_healthbench_item import index_item_id
+from selection_flow import RULES, flow, selection_reasons
+from import_condition_labels import SOURCE, normalize
+from stages.code import _ccsr_with_headers, _load_ccsr, icd_chapter
+from build_answer_browser import official_descriptions
 
 
 def validate(archive):
@@ -38,7 +42,7 @@ def validate(archive):
     assert not cross.duplicated(NATIVE).any() and set(cross.index_item_id) <= set(
         items.index
     )
-    excluded = set(catalog.index[catalog.exclusion_reason.ne("")])
+    excluded = set(catalog.index[catalog.text_exclusion_reason.ne("")])
     assert {"MedBullets", "MedDialog · healthcaremagic", "MedDialog · icliniq",
             "Lay summaries · med_easi", "HQA", "HQA2",
             "EHRSQL", "EHRFlowBench", "EpiKG ClinicalBench"} <= excluded
@@ -81,14 +85,33 @@ def validate(archive):
     assert items.loc[queue.index, "image_dependent"].equals(queue.image_dependent)
     old = set(items.index) - new
     assert len(old) == 20385
-    assert (
-        set(
-            pd.read_parquet(
-                DATA / "explorer_coded.parquet", columns=["item_id"]
-            ).item_id
-        )
-        <= old
-    )
+    coded = pd.read_parquet(DATA / "explorer_coded.parquet")
+    assert set(coded.item_id) <= set(items.index)
+    label_sources = coded[["item_id", "label_source"]].drop_duplicates().set_index("item_id", verify_integrity=True)
+    assert set(label_sources.index[label_sources.label_source.eq("first_release")]) == old
+    assert label_sources.label_source.str.fullmatch("first_release|" + SOURCE + "|copied_from:.+").all()
+    direct = coded[coded.label_source.eq(SOURCE)]
+    book = official_descriptions(DATA)
+    ccsr = _ccsr_with_headers(_load_ccsr(DATA / "reference/DXCCSR-v2026-1.zip"))
+    for row in direct.drop_duplicates(["code", "icd10cm_description", "icd_chapter", "ccsr_category", "ccsr_description"]).itertuples():
+        assert row.code in book or row.code == ""
+        assert row.icd10cm_description == book.get(row.code, "")
+        assert row.icd_chapter == (icd_chapter(row.code) if row.code else "")
+        assert (row.ccsr_category, row.ccsr_description) == ccsr.get(row.code.replace(".", ""), ("", ""))
+    copies = coded[coded.label_source.str.startswith("copied_from:")].copy()
+    copies["donor"] = copies.label_source.str.removeprefix("copied_from:")
+    stems = items.question.map(normalize)
+    assert copies.item_id.map(stems).equals(copies.donor.map(stems))
+    labels = coded.drop(columns=["source", "label_source"]).set_index("item_id")
+    donors = copies[["item_id", "donor"]].drop_duplicates()
+    expected = donors.merge(labels, left_on="donor", right_index=True)
+    pd.testing.assert_frame_equal(copies[expected.columns].reset_index(drop=True), expected.reset_index(drop=True))
+    assert not set(stems[~stems.index.isin(label_sources.index)]) & set(stems[label_sources.index].replace("", None).dropna())
+    reasons = selection_reasons(items, pd.read_csv(RULES))
+    assert reasons.equals(items.selection_reason)
+    selected = items[reasons.eq("")]
+    saved = pd.read_csv(DATA.parent / "docs/selection_flow_counts.csv", keep_default_na=False)
+    assert saved.to_csv(index=False) == flow(items, reasons).to_csv(index=False)
     hidden = items[~items.question_redistribution_allowed]
     health = items[items.source.eq("HealthBench")]
     assert len(health) == 5000 and health.question_redistribution_allowed.all()
@@ -117,12 +140,16 @@ def validate(archive):
     )
     groups = items.benchmark_memberships.map(json.loads).explode()
     assert set(groups) == (set(catalog.index) - excluded) | {"LiveClin"}
+    memberships = selected.benchmark_memberships.map(json.loads).explode()
     for name, spec in catalog.iterrows():
         native = cross[cross.name.eq(name)]
         assert (
             native.index_item_id.nunique() == int(spec.item_count) or name in excluded
         )
-        assert groups.eq(name).sum() == int(spec.indexed_item_count)
+        ids = memberships.index[memberships.eq(name)]
+        assert len(ids) == int(spec.indexed_item_count)
+        assert selected.loc[ids].evaluation_availability.eq("item_level_results").sum() == int(spec.scored_items)
+        assert set(reasons[items.source.eq(name)]) - {""} <= set(spec.exclusion_reason.split(", "))
         assert len(set(native.index_item_id) & new) == int(spec.new_items)
     evidence = pd.read_parquet(DATA / "explorer_evaluations.parquet")
     assert not evidence.duplicated(["run_id", "item_id", "metric_name"]).any()
@@ -188,16 +215,16 @@ def validate(archive):
     assert n_grades == evidence.n_scored_attempts.sum()
     assert all(n == int(catalog.at[name, "item_count"]) for name, n in excluded_native_counts.items())
     print(
-        f"{len(pairs)} entries; {len(catalog)} canonical benchmarks; {len(excluded)} excluded."
+        f"{len(pairs)} archive entries; {len(catalog)} sources including LiveClin; {len(excluded)} excluded by access or display terms."
     )
     print(
         f"{n_native:,} eligible native IDs; {n_attempts:,} attempts; {n_grades:,} scored attempts; {len(evidence):,} linked results."
     )
     print(
-        f"{len(items):,} indexed; {len(new):,} new and queued; {len(inputs):,} Stage 2 inputs; {len(expected_scored):,} scored items."
+        f"{len(selected):,} indexed from {selected.source.nunique()} sources; {len(set(selected.index) & expected_scored):,} scored index items."
     )
     print(
-        f"Question text displayed on {items.question_redistribution_allowed.sum():,} index items."
+        f"Question text displayed on {items.question_redistribution_allowed.sum():,} candidate items."
     )
     print(
         f"Prompt version {PROMPT_VERSION}  SHA-256 {hashlib.sha256(PROMPT.read_bytes()).hexdigest()}"

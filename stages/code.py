@@ -80,6 +80,19 @@ def _load_ccsr(ccsr_path: Path) -> dict[str, tuple[str, str]]:
     return output
 
 
+def _ccsr_with_headers(ccsr: dict[str, tuple[str, str]]) -> dict[str, tuple[str, str]]:
+    """Map category headers to the modal CCSR of their descendants, preferring direct mappings."""
+    votes: dict[str, dict[tuple[str, str], int]] = {}
+    for code, value in ccsr.items():
+        for length in range(3, len(code)):
+            bucket = votes.setdefault(code[:length], {})
+            bucket[value] = bucket.get(value, 0) + 1
+    groups = {code: max(counts, key=lambda category: (counts[category], category))
+              for code, counts in votes.items()}
+    groups.update(ccsr)
+    return groups
+
+
 def load_reference() -> tuple[pd.DataFrame, dict[str, Any]]:
     """Every ICD-10-CM code in the official order file, including non-billable
     category headers (e.g. G30 Alzheimer's disease), each with a CCSR roll-up.
@@ -104,18 +117,8 @@ def load_reference() -> tuple[pd.DataFrame, dict[str, Any]]:
         rows.append({"code_raw": code, "billable": billable, "description": description})
     reference = pd.DataFrame(rows).drop_duplicates("code_raw").reset_index(drop=True)
 
-    votes: dict[str, dict[tuple[str, str], int]] = {}
-    for code, value in ccsr.items():
-        for length in range(3, len(code)):
-            bucket = votes.setdefault(code[:length], {})
-            bucket[value] = bucket.get(value, 0) + 1
-    categories, descriptions = [], []
-    for code in reference["code_raw"]:
-        value = ccsr.get(code)
-        if value is None and code in votes:
-            value = max(votes[code].items(), key=lambda kv: (kv[1], kv[0]))[0]
-        categories.append(value[0] if value else "unmatched")
-        descriptions.append(value[1] if value else "Unmatched")
+    groups = _ccsr_with_headers(ccsr)
+    categories, descriptions = zip(*(groups.get(code, ("unmatched", "Unmatched")) for code in reference["code_raw"]))
     reference["ccsr_category"] = categories
     reference["ccsr_description"] = descriptions
 

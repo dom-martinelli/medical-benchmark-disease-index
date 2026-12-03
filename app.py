@@ -21,6 +21,9 @@ def load_data() -> tuple[pd.DataFrame, pd.DataFrame]:
         raise FileNotFoundError("Run the pipeline through Stage 3 before starting the explorer.")
     coded = pd.read_parquet(DATA_PATH)
     items = pd.read_parquet(ITEMS_PATH)
+    if "selection_reason" in items:
+        items = items[items.selection_reason.eq("")]
+        coded = coded[coded.item_id.isin(items.item_id)]
     return coded, items
 
 

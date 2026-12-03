@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Medical benchmark disease index</title>
-  <link rel="stylesheet" href="compare.css">
+  <link rel="stylesheet" href="compare.css?v=20261203">
   <style>
     :root { color-scheme:light; --ink:#17313a; --muted:#60717a; --teal:#176b87; --dark:#123f4b; --line:#d9e4e7; --bg:#f4f8f9; --green:#edf8f1; }
     * { box-sizing:border-box; }
@@ -88,7 +88,7 @@
       </div>
       <div class="actions"><button class="primary" id="apply">Apply filters</button><button id="clear">Clear filters</button><button id="download">Download filtered CSV</button><button id="compareSlice">Compare models on these questions</button></div>
       <div id="summary">Loading explorer data…</div>
-      <div class="note">Task, setting, and response attributes for older benchmarks are source-level harmonization rules. Disease labels for those items were assigned by an AI model. LiveClin contributes native case-level ICD-10 labels, shown with the distinct role <code>case_diagnosis</code>.</div>
+      <div class="note">Task, setting, and response attributes for older benchmarks are source-level harmonization rules. Conditions are named from the question text and coded by searching the official ICD-10-CM April 1, 2026 code set; a code that is not in the code set is left blank. LiveClin contributes native case-level ICD-10 labels, shown with the distinct role <code>case_diagnosis</code>.</div>
     </section>
     <section class="panel"><h2>Coverage by ICD chapter</h2><div id="chart" class="loading">Loading…</div></section>
     <section class="panel"><h2>Matching benchmark items</h2><div id="table" class="loading">Loading…</div></section>
@@ -102,16 +102,17 @@
   <div id="catalog" class="view" hidden>
     <section class="panel">
       <h2>Benchmarks included or under consideration</h2>
-      <p class="note">The index requires a license or published terms that allow display of question text. Benchmarks built on MIMIC data are excluded. Indexed counts include questions awaiting condition labels. Excluded rows give the reason. A question can belong to a pooled benchmark and a subject benchmark.</p>
+      <p class="note">The disease index includes English clinical questions answerable from text, from peer-reviewed sources whose terms permit display. LiveClin supplies reference diagnoses. The catalog records why a source or some of its questions were excluded. <a href="../benchmark_selection_protocol.md">Selection protocol</a>. A question can belong to a pooled benchmark and a subject benchmark.</p>
       <div id="catalogTable" class="loading">Loading…</div>
     </section>
   </div>
 </main>
 
-<script src="compare.js?v=20261201"></script>
+<script src="compare.js?v=20261203"></script>
 <script>
 const COLORS=["#176b87","#e07a5f","#3d9970","#8f6bb3","#d4a72c","#6c8ebf","#c45a87","#447a67","#b56d45","#536d9b","#996b56"];
 const MAX_RENDERED=300; let DATA=null,current=[],ITEM_FILTER="";
+let unavailableSources=[];
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
 const selected=id=>new Set([...$(id).selectedOptions].map(o=>o.value));
@@ -131,6 +132,7 @@ function filterData(){
   const query=$("query").value.trim().toLocaleLowerCase();
   const sources=selected("source"),tasks=selected("task"),settings=selected("setting"),formats=selected("format"),evaluations=selected("evaluation"),categories=selected("category"),chapters=selected("chapter"),roles=selected("role");
   current=[];
+  if(unavailableSources.length && !sources.size){render();return;}
   for(const item of DATA.items){
     if(ITEM_FILTER&&item.id!==ITEM_FILTER)continue;
     if(sources.size&&!(item.bm||[item.s]).some(s=>sources.has(s)))continue; if(tasks.size&&!tasks.has(item.t))continue; if(settings.size&&!settings.has(item.g))continue;
@@ -161,7 +163,7 @@ function renderTable(){
   if(!shown.length){$("table").innerHTML='<div class="note" style="padding:20px">No matching items.</div>';return;}
   const body=shown.map(item=>{
     const conditions=unique(item.matched.map(r=>r[0]?`${r[0]} [${r[1]}]`:`[${r[2]}]`));
-    const codes=unique(item.matched.map(r=>r[3]==="unmatched"?"unmatched":`${r[3]} (${r[6]||"code system unknown"})`));
+    const codes=unique(item.matched.filter(r=>r[3]).map(r=>r[3]==="unmatched"?"unmatched":`${r[3]} (${r[6]||"code system unknown"})`));
     const provenance=unique(item.matched.map(r=>`${r[7]} · ${r[8]} · ${r[9]}`));
     const source=item.url?`<a href="${esc(item.url)}" target="_blank" rel="noopener">Question source</a>`:"";
     const resolver=item.s==="HealthBench"?'<a href="../#healthbench">Resolve this HealthBench ID</a>':"";
@@ -189,7 +191,7 @@ function csvCell(value){return `"${String(value??"").replaceAll('"','""')}"`;}
 function downloadCsv(){
   const header=["item_id","source","clinical_task","care_setting","user_role","response_format","native_stage","question","expected_answer","answer_options","wrong_option_conditions","conditions","codes","code_provenance","evaluation_method","reference_standard","evaluation_availability","license_note"],lines=[header.map(csvCell).join(",")];
   for(const item of current){
-    const conditions=unique(item.matched.map(r=>r[0]?`${r[0]} [${r[1]}]`:`[${r[2]}]`)).join("; "),codes=unique(item.matched.map(r=>`${r[3]} (${r[6]})`)).join("; "),provenance=unique(item.matched.map(r=>`${r[7]} | ${r[8]} | ${r[9]}`)).join("; "),options=Object.entries(item.o||{}).map(([key,value])=>`${key}. ${value}`).join("; "),wrong=Object.entries(item.w||{}).map(([key,values])=>`${key}: ${values.join(", ")}`).join("; ");
+    const conditions=unique(item.matched.map(r=>r[0]?`${r[0]} [${r[1]}]`:`[${r[2]}]`)).join("; "),codes=unique(item.matched.filter(r=>r[3]).map(r=>`${r[3]} (${r[6]})`)).join("; "),provenance=unique(item.matched.map(r=>`${r[7]} | ${r[8]} | ${r[9]}`)).join("; "),options=Object.entries(item.o||{}).map(([key,value])=>`${key}. ${value}`).join("; "),wrong=Object.entries(item.w||{}).map(([key,values])=>`${key}: ${values.join(", ")}`).join("; ");
     lines.push([item.id,item.s,item.t,item.g,item.u,item.f,item.stage,item.q,item.a,options,wrong,conditions,codes,provenance,item.e,item.ref,item.ev,item.n].map(csvCell).join(","));
   }
   const url=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="medical-benchmark-harmonized-filter.csv";a.click();URL.revokeObjectURL(url);
@@ -242,15 +244,15 @@ async function init(){
     }
     fillSelect("source",DATA.options.sources);fillSelect("task",DATA.options.tasks);fillSelect("setting",DATA.options.settings);fillSelect("format",DATA.options.formats);fillSelect("evaluation",DATA.options.evaluation_states,stateLabel);fillSelect("category",DATA.options.categories);fillSelect("chapter",DATA.options.chapters);fillSelect("role",DATA.options.roles);
     const params=new URLSearchParams(window.location.search);ITEM_FILTER=params.get("item")||"";$("query").value=params.get("q")||"";
-    for(const id of ["source","task","setting","format","evaluation","category","chapter","role"]){const saved=params.getAll("filter_"+id); const selectedValues=new Set(saved.length?saved:(params.get(id)||"").split(",").filter(Boolean));for(const option of $(id).options)option.selected=selectedValues.has(option.value);}
+    for(const id of ["source","task","setting","format","evaluation","category","chapter","role"]){const saved=params.getAll("filter_"+id); const selectedValues=new Set(saved.length?saved:(params.get(id)||"").split(",").filter(Boolean));for(const option of $(id).options)option.selected=selectedValues.has(option.value);if(id==="source")unavailableSources=[...selectedValues].filter(v=>!DATA.options.sources.includes(v));}
     renderEvidence();renderCatalog();filterData();
     if(params.get("view")==="evidence"&&(params.has("scopeItem")||params.has("contentSlice")))contentScope(params.get("scopeItem"),true);
     requestAnimationFrame(()=>{if(params.get("expand")==="answers")document.querySelector("#table tbody tr:first-child td:nth-child(6) details")?.setAttribute("open","");if(params.get("expand")==="question")document.querySelector("#table tbody tr:first-child td:nth-child(4) details")?.setAttribute("open","");if(params.get("focus")==="results"&&params.get("view")!=="evidence")$("table").scrollIntoView({block:"start"});});
   }catch(error){$("summary").textContent=$("evidenceNote").textContent="The explorer data could not be loaded.";$("table").textContent=error.message;contentLoad=null;}
 }
 for(const tab of document.querySelectorAll(".tab"))tab.addEventListener("click",()=>switchView(tab.dataset.view));
-$("apply").addEventListener("click",filterData);$("query").addEventListener("keydown",e=>{if(e.key==="Enter")filterData();});
-$("clear").addEventListener("click",()=>{$("query").value="";for(const id of ["source","task","setting","format","evaluation","category","chapter","role"])for(const option of $(id).options)option.selected=false;ITEM_FILTER="";filterData();});
+$("apply").addEventListener("click",()=>{unavailableSources=[];filterData();});$("query").addEventListener("keydown",e=>{if(e.key==="Enter")filterData();});
+$("clear").addEventListener("click",()=>{unavailableSources=[];$("query").value="";for(const id of ["source","task","setting","format","evaluation","category","chapter","role"])for(const option of $(id).options)option.selected=false;ITEM_FILTER="";filterData();});
 $("compareSlice").addEventListener("click",()=>contentScope(null));
 $("table").addEventListener("click",e=>{const b=e.target.closest("[data-index-item]");if(b)contentScope(b.dataset.indexItem);});
 $("download").addEventListener("click",downloadCsv);

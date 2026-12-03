@@ -267,21 +267,60 @@ def write_v2():
     scored = set(scores.dropna().item_id)
     if scored != set(items.loc[items.evaluation_availability.eq("item_level_results"),"item_id"]):
         raise ValueError("Rebuild the recorded comparison before rebuilding the explorer")
+    from selection_flow import RULES, selection_reasons
+    from stages.common import write_parquet_atomic, wrong_option_choice_map
+
+    rules = pd.read_csv(RULES)
+    reasons = selection_reasons(items, rules)
+    items.loc[items.item_id.isin(coded.item_id), "label_status"] = "labeled"
+    if "label_source" in coded:
+        annotations = coded[coded.role.eq("wrong_option") & coded.label_source.ne("first_release")]
+        by_id = items.set_index("item_id")
+        for iid, group in annotations.groupby("item_id", sort=False):
+            question = by_id.loc[iid]
+            choices = wrong_option_choice_map(question.answer_options, question.expected_answer_key,
+                group[["condition_name", "supporting_quote"]].fillna("").to_dict("records"))
+            by_id.at[iid, "wrong_option_map"] = json.dumps(choices, ensure_ascii=False)
+        items["wrong_option_map"] = items.item_id.map(by_id.wrong_option_map)
+    items["selection_reason"] = reasons
+    write_parquet_atomic(items, DATA / "explorer_items.parquet")
+    selected = items[reasons.eq("")].copy()
+    coded = coded[coded.item_id.isin(selected.item_id)]
+    memberships = selected.set_index("item_id").benchmark_memberships.map(json.loads).explode()
+    # Catalog counts use memberships, so a question shared by two sources contributes to both.
+    if "LiveClin" not in catalog.index:
+        live = items[items.source.eq("LiveClin")].iloc[0]
+        catalog.loc["LiveClin"] = ""
+        catalog.loc["LiveClin", ["parent_suite", "item_count", "answer_key_or_reference_available",
+            "license", "license_url", "access", "archive_entries", "text_policy", "image_dependent",
+            "already_in_index", "previously_indexed_items", "new_items", "reference_items"]] = [
+            "Longitudinal clinical cases", "0", "yes", live.license, live.license_url, "public", "{}", "show",
+            "yes", "yes", str(items.source.eq("LiveClin").sum()), "0", str(items.source.eq("LiveClin").sum())]
     records = []
-    for name,spec in catalog.iterrows():
+    for name, spec in catalog.iterrows():
+        member_ids = memberships.index[memberships.eq(name)]
+        indexed_count = len(member_ids)
+        scored_count = len(set(member_ids) & scored)
+        codes = set(reasons[items.source.eq(name)]) - {""}
+        codes.update(rules.loc[rules.benchmark.eq(name), "reason"])
+        image_rule = rules.applies_to.eq("image_dependent") & rules.benchmark.isin(["*", name])
+        if image_rule.any() and items.loc[items.source.eq(name), "image_dependent"].any():
+            codes.update(rules.loc[image_rule, "reason"])
+        if spec.text_exclusion_reason:
+            codes.add("credentialed_data" if spec.text_policy == "MIMIC exclusion" else "text_not_licensed")
+        detail = ", ".join(sorted(codes))
+        catalog.loc[name, ["indexed_item_count", "scored_items", "exclusion_reason"]] = [
+            str(indexed_count), str(scored_count), detail]
         records.append(dict(benchmark_name=name, family=spec.parent_suite or "Standalone",
-            observed_count=int(spec.item_count), item_count=int(spec.indexed_item_count), ingestion_status="excluded" if spec.exclusion_reason else "indexed",
-            exclusion_reason=spec.exclusion_reason, access=spec.access, license=spec.license, source_url=spec.license_url,
+            observed_count=int(spec.item_count), item_count=indexed_count,
+            ingestion_status="indexed" if indexed_count else "excluded",
+            exclusion_reason=" · ".join(filter(None, (detail, spec.text_exclusion_reason))),
+            access=spec.access, license=spec.license, source_url=spec.license_url,
             releases=spec.releases_with_results, reference=spec.answer_key_or_reference_available, notes=spec.notes,
-            scored_items=int(spec.scored_items), image_dependent=spec.image_dependent))
-    legacy = _load_json(CONFIG / "benchmark_catalog.json")
-    for entry in legacy["benchmarks"]:
-        if entry["benchmark_name"].startswith("LiveClin"):
-            records.append(dict(benchmark_name="LiveClin",family="Longitudinal clinical cases",observed_count=0,item_count=int(items.source.eq("LiveClin").sum()),
-                ingestion_status="indexed",exclusion_reason="",access="public",license="CC BY-NC-SA 4.0",source_url=entry["source_url"],
-                releases="",reference="yes",scored_items=0,image_dependent="no"))
-    payload = _static_payload(items,coded,{"last_verified":"2026-12-01","benchmarks":records})
-    payload["schema_version"] = "2.2"
+            scored_items=scored_count, image_dependent=spec.image_dependent))
+    catalog.to_csv(CONFIG / "benchmark_catalog_v2.csv", lineterminator="\n")
+    payload = _static_payload(selected, coded, {"last_verified": "2026-12-02", "benchmarks": records})
+    payload["schema_version"] = "2.3"
     # Keep each static resource small. Content addressing also permits safe local rebuilds.
     serialized = payload.pop("items")
     shards = []
@@ -301,7 +340,7 @@ def write_v2():
     for path in STATIC_DATA.parent.glob("items-*.json.gz"):
         if path.name not in shards:
             path.unlink()
-    print(f"Wrote {len(items):,} items in {len(shards)} shards, {len(scores):,} model–item results, {len(scored):,} scored items.")
+    print(f"Wrote {len(selected):,} selected questions in {len(shards)} shards, {payload['denominators']['n_scored']:,} with scores.")
 
 
 def main() -> None:

@@ -1,14 +1,14 @@
 # Medical benchmark disease index
 
-The disease index contains **75,597 distinct items across 51 benchmarks**. Fifty benchmarks have recorded leaderboards. LiveClin contributes its 2025 H1 collection. Across 23 evaluation releases, 62,030 index items have at least one linked model score. The condition-label queue contains 55,212 items. [Counts and changes](CHANGES_text_policy.md) · [Benchmark catalog](config/benchmark_catalog_v2.csv)
+The disease index contains **42,865 questions from 23 sources**. Of these, 29,838 have at least one linked model score. LiveClin contributes source-coded reference cases. The comparison view covers all 323 leaderboards across 23 evaluation releases, including excluded benchmarks’ scores, denominators and source links. HealthBench prompts are readable there. [Release counts](CHANGES_selection_rules.md) · [Benchmark catalog](config/benchmark_catalog_v2.csv)
 
-A benchmark enters the index only when its license or published terms allow display of its question text. Benchmarks built on MIMIC data stay excluded. The comparison retains all 323 leaderboards, including scores, denominators and source links for excluded benchmarks.
+The index keeps English medical or clinical questions answerable from text. Each benchmark needs a verified peer-reviewed source paper, permission to show its questions, and public question-level scores from at least two model configurations, with an exception for the LiveClin reference set. The protocol excludes MIMIC-derived tasks, writing, output judging, tabular prediction and questions that require an image. Mixed-language MMLU sources contribute only their English questions. [Selection protocol](docs/benchmark_selection_protocol.md) · [Selection rules](config/selection_rules.csv)
 
-Nine of the original model-labeled sources remain in the index. LiveClin supplies its own case diagnoses. Independent human validation of disease labels is pending.
+Conditions are named from the question text and coded by searching the official ICD-10-CM April 1, 2026 code set; a code that is not in the code set is left blank. Of the 30,239 questions with a condition or no-condition annotation, 14,807 retain first-release annotations, 11,091 have new annotations and 4,341 have annotations copied from an exact normalized-text match. The remaining 12,626 questions are browsable without annotations.
 
 ## Harmonized item schema
 
-Every item has a stable ID, benchmark membership, clinical task, care setting, user role, response format, evaluation method, reference standard and harmonization provenance. Reused questions retain the native identity of each evaluation release. The public table includes the source and license evidence for question text. Queued items can have zero condition rows.
+Every item has a stable ID, benchmark membership, clinical task, care setting, user role, response format, evaluation method, reference standard and harmonization provenance. Reused questions retain the native identity of each evaluation release. The public table includes the source and license evidence for question text. Questions awaiting annotations have zero condition rows.
 
 The explorer reports `n_indexed` for distinct items, `n_scored` for items with recorded model scores and `n_label_validated` for items with independently human-validated disease labels. Its comparison view recomputes scores within the original protocol and links questions back to the index. [Comparison data guide](docs/demo/comparison-data.md)
 
@@ -20,7 +20,7 @@ From the repository root, serve the checked-in explorer and comparison with the 
 python3 -m http.server 55290 --bind 127.0.0.1 --directory docs
 ```
 
-The archived inputs, rebuild commands, verification steps and label-queue estimate are documented together. The static explorer can also be regenerated directly from the prepared Parquet tables with `python scripts/rebuild_public_explorer.py`. [Recorded-archive rebuild](CHANGES_index_v2.md#rebuild-and-check-locally)
+The current rebuild and verification commands are in [the selection release notes](CHANGES_selection_rules.md#rebuild-and-verify). The static explorer can also be regenerated directly from the prepared Parquet tables with `python scripts/rebuild_public_explorer.py`. [Recorded-archive rebuild](CHANGES_index_v2.md#rebuild-and-check-locally)
 
 ## Live tutorial and demo
 
@@ -34,7 +34,7 @@ Prepared examples:
 
 - [Turner syndrome / Q96, one condition-relevant question](https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/?q=Q96&role=tested&item=medmcqa-656a2cf2a35c70ab&expand=question&focus=results)
 - [Celiac disease / K90.0, with answer options expanded](https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/?q=K90.0&expand=answers&focus=results)
-- [HealthBench K90.0 results](https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/?q=K90.0&source=HealthBench&focus=results)
+- [HealthBench prompt and recorded scores](https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/?view=evidence&board=healthbench-healthbench-unadjusted-gpt-4-1-d494ef1&nativeItem=09583fec-46bd-4a79-a524-94261baa875d)
 
 In this project, the role `tested` means that knowledge of the condition is
 needed to answer the item. It does not mean the item was quality-tested or that
@@ -80,25 +80,15 @@ when an incorrect choice represents another condition.
 
 ### 4. Filter to a benchmark source
 
-Use the **Benchmark** selector to compare sources. For example, this prepared
-view shows HealthBench items associated with `K90.0`:
-
-[Open the HealthBench K90.0 view](https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/?q=K90.0&source=HealthBench&focus=results)
-
-![HealthBench prompt and ID resolver](docs/assets/05-healthbench-ids.png)
-
-Open **Show item** to read the MIT-licensed HealthBench conversation. **Compare model answers** opens its recorded scores. Both views link to the ID resolver and omit rubrics and ideal completions.
+Select a source such as **HeadQA** and apply the filter. Open a question to see its conditions, roles and available codes. [Browse HEAD-QA](https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/?source=HeadQA&focus=results)
 
 ### 5. Locate a HealthBench source item
 
-Copy the displayed item ID and run the resolver from the repository root:
+Open the HealthBench leaderboard in the comparison view to read its MIT-licensed prompt, inspect a recorded score and follow the source link. The resolver accepts the displayed prompt ID and prints the pinned source row. [Open the example](https://dom-martinelli.github.io/medical-benchmark-disease-index/demo/?view=evidence&board=healthbench-healthbench-unadjusted-gpt-4-1-d494ef1&nativeItem=09583fec-46bd-4a79-a524-94261baa875d)
 
 ```bash
-python3 scripts/resolve_healthbench_item.py healthbench-68ebc53be307db72
+python3 scripts/resolve_healthbench_item.py 09583fec-46bd-4a79-a524-94261baa875d
 ```
-
-The script prints the original `prompt_id`, source row, pinned dataset revision,
-raw source URL, and dataset-viewer link. Add `--show-text` to print the original conversation.
 
 ### 6. Run the prepared explorer locally
 

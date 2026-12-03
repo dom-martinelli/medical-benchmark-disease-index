@@ -40,13 +40,25 @@ def run(public,local=None):
     states={i['id'] for i in standalone['items'] if i['ev']=='item_level_results'}
     stored=pd.read_parquet(ROOT/'data/explorer_evaluations.parquet',columns=['item_id','score','run_id','metric_name'])
     assert not stored.duplicated(['run_id','item_id','metric_name']).any()
-    assert set(stored.dropna(subset='score').item_id)==states==set(cat['scored'])
+    candidates = pd.read_parquet(ROOT/'data/explorer_items.parquet').set_index('item_id')
+    included = set(candidates.index[candidates.selection_reason.eq('')])
+    assert len(standalone['items']) == standalone['denominators']['n_indexed'] == len(included)
+    assert {item['id'] for item in standalone['items']} == included
+    assert set(stored.dropna(subset='score').item_id) & included == states == set(cat['scored'])
+    coded = pd.read_parquet(ROOT/'data/explorer_coded.parquet')
+    fields = ['condition_name','role','no_condition_category','code','ccsr_description','icd_chapter',
+              'code_system','code_provenance','label_provenance','label_scope','source_stage']
+    rows_by_item = {}
+    for iid, *row in coded[['item_id', *fields]].itertuples(index=False, name=None):
+        rows_by_item.setdefault(iid, []).append(row)
+    for item in standalone['items']:
+        assert item['r'] == rows_by_item.get(item['id'], []) and 'label_source' not in item
     assert standalone['denominators']['n_scored']==len(states)
     links = pd.read_parquet(ROOT/'data/benchmark_crosswalk_v2.parquet')
     native_ids = dict(zip(links[['source','benchmark','item_id']].itertuples(index=False,name=None),links.index_item_id))
     policy, entries = read_catalog()
-    prompts = {x['id']: x['q'] for x in standalone['items']}
-    excluded = set(policy.index[policy.exclusion_reason.ne('')])
+    prompts = candidates.question.to_dict()
+    excluded = set(policy.index[policy.indexed_item_count.eq('0')])
     assert set(standalone['options']['sources']).isdisjoint(excluded)
     assert all(excluded.isdisjoint(x['bm']) and x['s'] not in excluded for x in standalone['items'])
     assert len(cat['boards']) == 323 and {(b['source'], b['benchmark']) for b in cat['boards']} == set(entries)
@@ -63,8 +75,8 @@ def run(public,local=None):
         labels=cat['registry']
         if any(labels.get(str(k),[None,[]])[1] for k in b['items']):tally['protocols_with_ICD']+=1
         spec = policy.loc[entries[b['source'],b['benchmark']]]
-        assert b['text_policy'] == spec.text_policy
-        if spec.exclusion_reason: assert not any(data['previews']) and b['url'].startswith('https://')
+        assert b['text_policy'] == spec.text_policy and b['url'].startswith('https://')
+        if spec.text_exclusion_reason: assert not any(data['previews']) and b['url'].startswith('https://')
         questions=[0]*len(models);weights=[0]*len(models);sums=[0.]*len(models)
         seen=0
         for page_num,name in enumerate(data['pages']):
@@ -74,9 +86,12 @@ def run(public,local=None):
             for offset,item in enumerate(page['items']):
                 q,opt,ref,_,answers,*_=item;i=seen;seen+=1
                 canonical = native_ids.get((b['source'],b['benchmark'],rows[i][0]),'')
-                assert canonical == labels.get(str(b['items'][i]),[''])[0],b['id']
+                linked, tags, _ = labels.get(str(b['items'][i]), ['', [], ''])
+                assert linked == (canonical if canonical in included else ''), b['id']
+                if not linked:
+                    assert not tags, b['id']
                 assert bool(q) == bool(prompts.get(canonical)),b['id']
-                if spec.exclusion_reason:
+                if spec.text_exclusion_reason:
                     assert not canonical and not any((q, opt, ref)), b['id']
                 if b['source'] == 'healthbench':
                     assert q and q == prompts[canonical] and not opt and not ref, b['id']
@@ -112,7 +127,7 @@ def run(public,local=None):
             assert weights[j]==m[3] and math.isclose(sums[j]/weights[j],m[2],abs_tol=1e-10),(b['id'],m[0])
         tally['boards']+=1;tally['ranked_entries']+=len(models)
     print(json.dumps(dict(tally),indent=2))
-    print(f"{len(stored):,} linked model-item scores on {len(states):,} distinct index items.")
+    print(f"{stored.item_id.isin(included).sum():,} linked model-item scores on {len(states):,} distinct index items.")
 
 
 if __name__=='__main__':

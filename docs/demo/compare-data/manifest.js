@@ -1,1 +1,1 @@
-window.medicalAnswerManifest("catalog-26835ea81f180a");
+window.medicalAnswerManifest("catalog-4bdbe9b100fa07");

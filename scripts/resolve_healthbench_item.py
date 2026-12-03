@@ -13,6 +13,7 @@ import hashlib
 import json
 import sys
 import urllib.request
+from uuid import UUID
 
 
 REVISION = "40ee1968852fc57f625934251ac22be47077a8fb"
@@ -31,7 +32,7 @@ def index_item_id(prompt_id: str) -> str:
 
 def resolve(item_id: str) -> tuple[int, dict]:
     if not item_id.startswith("healthbench-"):
-        raise ValueError("Expected an item ID beginning with 'healthbench-'.")
+        UUID(item_id)  # Comparison packets display the original prompt ID.
     request = urllib.request.Request(
         SOURCE_URL,
         headers={"User-Agent": "benchmark-disease-index/1.0"},
@@ -40,7 +41,7 @@ def resolve(item_id: str) -> tuple[int, dict]:
         for row_number, raw_line in enumerate(response, start=1):
             row = json.loads(raw_line)
             prompt_id = str(row.get("prompt_id", ""))
-            if prompt_id and index_item_id(prompt_id) == item_id:
+            if prompt_id and item_id in (prompt_id, index_item_id(prompt_id)):
                 return row_number, row
     raise LookupError(f"No source record matched {item_id} at revision {REVISION}.")
 
@@ -68,7 +69,7 @@ def main() -> int:
         "https://huggingface.co/datasets/openai/healthbench/viewer/"
         f"default/test?row={row_number - 1}"
     )
-    print(f"index_item_id: {args.item_id}")
+    print(f"index_item_id: {index_item_id(prompt_id)}")
     print(f"prompt_id: {prompt_id}")
     print(f"source_row_1_based: {row_number}")
     print(f"source_revision: {REVISION}")

@@ -120,3 +120,39 @@ def json_for_prompt(item: dict[str, Any]) -> str:
         "explanation": item.get("explanation", ""),
     }
     return json.dumps(payload, ensure_ascii=False)
+
+
+def wrong_option_choice_map(options: object, answer_key: object, labels: list[dict[str, object]]) -> dict[str, list[str]]:
+    try:
+        parsed = json.loads(str(options or "{}"))
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    expected = str(answer_key or "").strip().casefold()
+    result: dict[str, list[str]] = {}
+    for label in labels:
+        condition = str(label.get("condition_name") or "").strip()
+        quote = " ".join(str(label.get("supporting_quote") or "").casefold().split())
+        condition_norm = " ".join(condition.casefold().split())
+        if not condition_norm:
+            continue
+        normalized_options = {
+            str(key): " ".join(str(value or "").casefold().split())
+            for key, value in parsed.items()
+        }
+        expected_option = next(
+            (value for key, value in normalized_options.items() if key.casefold() == expected), ""
+        )
+        if expected_option and condition_norm in expected_option:
+            continue
+        incorrect = {key: value for key, value in normalized_options.items() if key.casefold() != expected}
+        matches = [key for key, value in incorrect.items() if condition_norm in value]
+        if not matches:
+            quote_matches = [key for key, value in incorrect.items() if len(value) >= 4 and value in quote]
+            matches = quote_matches if len(quote_matches) == 1 else []
+        for key_text in matches:
+            result.setdefault(key_text, [])
+            if condition not in result[key_text]:
+                result[key_text].append(condition)
+    return result
