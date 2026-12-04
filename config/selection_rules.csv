@@ -22,6 +22,9 @@ MMMU · Pharmacy,all,source_paper_unverified
 MMMU · Public Health,all,source_paper_unverified
 PeruMedQA,all,not_english
 CSEDB,all,not_english
+AfriMed-QA (short answer),all,not_closed_ended
+MedicationQA,all,not_closed_ended
+MEDIQA-QA,all,not_closed_ended
 MedHallu,all,not_patient_question
 RaceBias,all,not_patient_question
 ACI-Bench,all,not_patient_question

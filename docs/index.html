@@ -100,7 +100,7 @@
       <div>
         <p class="eyebrow">Reproducible tutorial + live demo</p>
         <h1>See which diseases medical benchmarks actually cover.</h1>
-        <p class="lede">Search benchmark items by condition, disease code, benchmark, clinical task, setting, response format, and condition role. Inspect expected answers and distractors. Of the indexed questions, 29,838 have a linked score. The comparison retains all 323 leaderboards.</p>
+        <p class="lede">Search benchmark items by condition, disease code, benchmark, clinical task, setting, response format, and condition role. Inspect expected answers and distractors. Of the indexed questions, 26,204 have a linked score. The comparison retains all 323 leaderboards.</p>
         <div class="actions">
           <a class="button primary" href="demo/">Open the live demo →</a>
           <a class="button secondary" href="https://github.com/dom-martinelli/medical-benchmark-disease-index">View scripts on GitHub</a>
@@ -108,8 +108,8 @@
       </div>
       <aside class="hero-card" aria-label="Current index summary">
         <h2>Current indexed collection</h2>
-        <div class="metric"><strong>42,865</strong><span>indexed benchmark items</span></div>
-        <div class="metric"><strong>23</strong><span>indexed benchmarks, including LiveClin</span></div>
+        <div class="metric"><strong>37,728</strong><span>indexed benchmark items</span></div>
+        <div class="metric"><strong>20</strong><span>indexed benchmarks, including LiveClin</span></div>
         <div class="metric"><strong>5</strong><span>condition roles, including native case diagnosis</span></div>
       </aside>
     </div>
@@ -208,7 +208,7 @@ python app.py</pre></div>
           <h3>Rebuild the explorer from its item table</h3>
           <div class="codebox"><button class="copy" type="button">Copy</button><pre>python scripts/rebuild_public_explorer.py
 python -m http.server 55290 --bind 127.0.0.1 --directory docs</pre></div>
-          <p>Keep the server running and open <a href="http://127.0.0.1:55290/demo/">the local explorer</a>. It includes 12,626 questions awaiting condition labels.</p>
+          <p>Keep the server running and open <a href="http://127.0.0.1:55290/demo/">the local explorer</a>. It includes 27,365 questions with labels and 10,363 awaiting condition labels.</p>
         </article>
       </div>
     </section>
@@ -216,7 +216,7 @@ python -m http.server 55290 --bind 127.0.0.1 --directory docs</pre></div>
     <section class="shell" aria-labelledby="limits-heading">
       <div class="section-head"><h2 id="limits-heading">What the index does and does not claim.</h2><p>Conditions are named from the question text and coded by searching the official ICD-10-CM April 1, 2026 code set; a code that is not in the code set is left blank. LiveClin's case diagnosis comes from its native ICD-10 field. Content coverage and model-performance evidence remain separate layers.</p></div>
       <div class="sources">
-        <div class="definition">The index includes English clinical or medical questions from peer-reviewed sources that permit display. Questions must be answerable from text. Mixed-language MMLU sources contribute their English items. <a href="benchmark_selection_protocol.md">Read the selection protocol</a>. Benchmarks built on MIMIC data stay excluded. Each indexed item records its task, setting, user role, response format, evaluation method, reference standard, condition roles, code provenance, expected answers where available, and source links.</div>
+        <div class="definition">The index includes English clinical or medical questions from peer-reviewed sources that permit display. Each question must be answerable from text and have one exactly scorable answer. Mixed-language MMLU sources contribute their English items. <a href="benchmark_selection_protocol.md">Read the selection protocol</a>. Benchmarks built on MIMIC data stay excluded. Each indexed item records its task, setting, user role, response format, evaluation method, reference standard, condition roles, code provenance, expected answers where available, and source links.</div>
         <div class="definition"><strong>Recorded model answers and scores.</strong> Select a leaderboard and filter its questions by ICD code, chapter, or condition role. <a href="demo/?view=evidence">Compare model answers</a>.</div>
       </div>
     </section>

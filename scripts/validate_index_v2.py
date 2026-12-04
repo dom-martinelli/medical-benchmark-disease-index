@@ -107,7 +107,8 @@ def validate(archive):
     expected = donors.merge(labels, left_on="donor", right_index=True)
     pd.testing.assert_frame_equal(copies[expected.columns].reset_index(drop=True), expected.reset_index(drop=True))
     assert not set(stems[~stems.index.isin(label_sources.index)]) & set(stems[label_sources.index].replace("", None).dropna())
-    reasons = selection_reasons(items, pd.read_csv(RULES))
+    rules = pd.read_csv(RULES)
+    reasons = selection_reasons(items, rules)
     assert reasons.equals(items.selection_reason)
     selected = items[reasons.eq("")]
     saved = pd.read_csv(DATA.parent / "docs/selection_flow_counts.csv", keep_default_na=False)
@@ -141,6 +142,12 @@ def validate(archive):
     groups = items.benchmark_memberships.map(json.loads).explode()
     assert set(groups) == (set(catalog.index) - excluded) | {"LiveClin"}
     memberships = selected.benchmark_memberships.map(json.loads).explode()
+    free_text_sources = set(rules.loc[rules.reason.eq("not_closed_ended"), "benchmark"])
+    assert set(items.loc[reasons.eq("not_closed_ended"), "source"]) == free_text_sources
+    assert free_text_sources.isdisjoint(memberships)
+    assert {"AfriMed-QA (MCQ)", "MedCalc-Bench", "MEDEC", "PubMedQA", "MTBBench MSK"} <= set(memberships)
+    labeled = selected.index.isin(label_sources.index)
+    assert selected.label_status.eq("labeled").equals(pd.Series(labeled, index=selected.index))
     for name, spec in catalog.iterrows():
         native = cross[cross.name.eq(name)]
         assert (
@@ -223,6 +230,7 @@ def validate(archive):
     print(
         f"{len(selected):,} indexed from {selected.source.nunique()} sources; {len(set(selected.index) & expected_scored):,} scored index items."
     )
+    print(f"{labeled.sum():,} questions with labels; {(~labeled).sum():,} questions uncoded.")
     print(
         f"Question text displayed on {items.question_redistribution_allowed.sum():,} candidate items."
     )

@@ -15,9 +15,9 @@ Choose a specialty or enter an ICD prefix, select a leaderboard, then pick a que
 | Appearances with question text in the local comparison reader | 136,681 |
 | Saved attempt records for displayed systems, including cutoff ties | 982,029 |
 | Attempt records displaying an answer or parsed choice publicly | 780,304 |
-| Leaderboards with at least one ICD-coded question in any role | 162 |
-| Distinct questions in the 42,865-item index with a linked score | 29,838 |
-| Linked index question × system × protocol scores | 725,474 |
+| Leaderboards with at least one ICD-coded question in any role | 157 |
+| Distinct questions in the 37,728-item index with a linked score | 26,204 |
+| Linked index question × system × protocol scores | 667,557 |
 
 An exam question can recur across systems, releases, protocols and metrics. The public index’s **Scored** counter counts each distinct index ID once. It includes a question if any eligible system has a recorded score, including systems below the display cutoff. The neighboring validation counter tracks independent human review of the disease labels. This release has no such reviews. The original MedAgentBoard logs supply the clinical inputs for all 200 Tongji Hospital mortality items. [Released logs](https://zenodo.org/records/22299495)
 
@@ -36,7 +36,7 @@ An exam question can recur across systems, releases, protocols and metrics. The 
 
 ## Text, attribution and access
 
-A benchmark enters the disease index only when its license or published terms allow display of its question text. Benchmarks built on MIMIC data stay excluded. The comparison displays HealthBench prompts under MIT and links to the ID resolver. Rubrics and ideal completions are withheld. The disease index applies the peer-review, English-language, clinical-question and image rules after the licensing and access exclusions. An excluded benchmark retains its full comparison leaderboard, including denominators and source links. [Selection protocol](../benchmark_selection_protocol.md)
+A benchmark enters the disease index only when its license or published terms allow display of its question text. Benchmarks built on MIMIC data stay excluded. The comparison displays HealthBench prompts under MIT and links to the ID resolver. Rubrics and ideal completions are withheld. The disease index applies the peer-review, English-language, closed-ended answer, clinical-question and image rules after the licensing and access exclusions. AfriMed-QA short answer, MedicationQA and MEDIQA-QA have free-text answers and appear only in the comparison. An excluded benchmark retains its full comparison leaderboard, including denominators and source links. [Selection protocol](../benchmark_selection_protocol.md)
 
 MedBullets, both MedDialog benchmarks (healthcaremagic and icliniq), Lay summaries · med_easi (MED-EASi), HQA and HQA2 appear only in the comparison. Their 23 leaderboards retain scores, denominators and source links. Each question panel reads “Question text not licensed for display.” EHRSQL, EHRFlowBench and EpiKG ClinicalBench remain comparison-only under the MIMIC rule. [Benchmark catalog](../../config/benchmark_catalog_v2.csv) · [Question display policy and counts](../../CHANGES_text_policy.md)
 
@@ -58,4 +58,4 @@ Each record in the downloadable score table carries the two item IDs, source rel
 
 ## Disease-index coverage
 
-The disease index has 30,239 questions with an annotation and 12,626 still awaiting one. An explicit no-condition category counts as an annotation. The score table covers the full candidate bank. Joining scores to item IDs with an empty `selection_reason` gives the 725,474 results linked to the selected index. [Counts and rebuild instructions](../../CHANGES_selection_rules.md)
+The disease index has 27,365 questions with an annotation and 10,363 still awaiting one. An explicit no-condition category counts as an annotation. The score table covers the full candidate bank. Joining scores to item IDs with an empty `selection_reason` gives the 667,557 results linked to the selected index. [Counts and rebuild instructions](../../CHANGES_selection_rules.md)

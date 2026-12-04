@@ -4,7 +4,7 @@ Purpose: identify peer-reviewed, English-language medical benchmarks that have p
 
 This protocol follows the structure of `llm_review/systematic_search_protocol.md` (June 2026), which searched the literature for benchmark papers. This version selects benchmarks for the disease index. It cannot guarantee that no qualifying benchmark exists outside the archives searched, but it makes every step explicit enough that omissions can be investigated and defended.
 
-Last updated: 2 December 2026.
+Last updated: 3 December 2026.
 
 ## Core Principle
 
@@ -45,7 +45,7 @@ A benchmark is included when all of the following hold:
 1. **Public question-level results.** A public release contains saved, scored answers from at least two model configurations. This replaces the June criterion "about large language models": a benchmark counts as an LLM benchmark when LLMs have been scored on it. Datasets released before LLMs, such as MedQA and PubMedQA, are standard LLM benchmarks today and stay in.
 2. **Peer-reviewed source paper.** The paper that introduced the benchmark or its dataset appeared in a peer-reviewed journal or in conference or workshop proceedings.
 3. **Clinical or medical content.** The benchmark, or a named subset of it, tests clinical, medical, biomedical or health knowledge, or a clinical task. For general-domain benchmarks (MMLU, MMLU-Pro), only the named medical subsets are included.
-4. **Discrete items.** Each item has an answer key, a reference answer or a scoring rubric.
+4. **One correct answer.** Each item has a single correct answer that can be scored exactly: a multiple-choice option, yes/no/maybe, a binary flag, or a numeric or categorical value. Items graded against free text by a model, a rubric or an overlap metric are excluded.
 5. **Question text can be shown.** The license or published terms permit displaying the question text.
 6. **English.** Items are written in English. Benchmarks that mix languages contribute only their English items.
 
@@ -59,6 +59,7 @@ The script flags likely exclusions when a benchmark or question:
 - Is built on credentialed-access data, such as MIMIC.
 - Has a license that does not permit showing the question text.
 - Is not written in English.
+- Has free-text answers graded by a model, a rubric or an overlap metric (AfriMed-QA short answer, MedicationQA, MEDIQA-QA).
 - Needs an image to answer.
 - Is not a question about a patient or about clinical knowledge: writing tasks (clinical notes, summaries, lay summaries), judging model outputs (hallucination detection) or prediction from tabular data.
 
@@ -80,15 +81,16 @@ Benchmark-level steps, applied to the archive catalog:
 - Question text not licensed for display (MedBullets, MedDialog HealthCareMagic, MedDialog iCliniq, MED-EASi, HQA, HQA2): 6 flagged; remaining 50.
 - Reference set added (LiveClin): 51 sources, 75,597 questions before the question-level rules.
 
-Question-level steps, applied in order (counts from `scripts/selection_flow.py`, 2 December 2026):
+Question-level steps, applied in order (counts from `scripts/selection_flow.py`, 3 December 2026):
 
 1. Source paper is a preprint only (HealthBench, KorMedMCQA, IgakuQA): 10,009 flagged; remaining 65,588.
 2. Source paper not yet verified by hand (Real-POCQi, HIVMedQA, ICPC-2 code selection, MMOral-OPG, TJH mortality, MEQS, MTSamples, lay summaries, MMMU medical subsets): 3,139 flagged; remaining 62,449.
 3. Question not in English (PeruMedQA, CSEDB, and the African-language translations in HELM Clinical MMLU Africa): 16,786 flagged; remaining 45,663.
-4. Item is not a question about a patient or clinical knowledge (MedHallu, RaceBias, ACI-Bench): 1,287 flagged; remaining 44,376.
-5. Question needs an image to answer: 1,511 flagged; remaining 42,865.
+4. Free-text answer graded by a model, a rubric or an overlap metric (AfriMed-QA short answer, MedicationQA, MEDIQA-QA): 5,137 flagged; remaining 40,526.
+5. Item is not a question about a patient or clinical knowledge (MedHallu, RaceBias, ACI-Bench): 1,287 flagged; remaining 39,239.
+6. Question needs an image to answer: 1,511 flagged; remaining 37,728.
 
-Included: 42,865 questions from 23 sources. Step 2 is a holding step. Each benchmark in it moves to included or excluded once its source paper is checked.
+Included: 37,728 questions from 20 sources. Step 2 is a holding step. Each benchmark in it moves to included or excluded once its source paper is checked.
 
 ## Manual Verification
 

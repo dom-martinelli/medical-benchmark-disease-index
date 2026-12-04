@@ -11,8 +11,9 @@ STEPS = {
     "preprint_only": "A. source paper is a preprint only",
     "source_paper_unverified": "B. source paper not yet verified by hand",
     "not_english": "C. question is not in English",
-    "not_patient_question": "D. item is not a question about a patient or clinical knowledge",
-    "needs_image": "E. question needs an image to answer",
+    "not_closed_ended": "D. item has a free-text answer graded by a model, a rubric or an overlap metric",
+    "not_patient_question": "E. item is not a question about a patient or clinical knowledge",
+    "needs_image": "F. question needs an image to answer",
 }
 
 

@@ -34,7 +34,7 @@
   function manifest(base){
     return new Promise((yes,no)=>{
       manifestCallback=key=>yes(packet(base,key));
-      loadScript(base+'manifest.js?v=20261203',no);
+      loadScript(base+'manifest.js?v=20261203-closed-ended',no);
     });
   }
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};

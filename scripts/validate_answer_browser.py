@@ -59,9 +59,14 @@ def run(public,local=None):
     policy, entries = read_catalog()
     prompts = candidates.question.to_dict()
     excluded = set(policy.index[policy.indexed_item_count.eq('0')])
+    comparison_only = set(candidates.loc[candidates.selection_reason.eq('not_closed_ended'), 'source'])
+    assert comparison_only <= excluded
     assert set(standalone['options']['sources']).isdisjoint(excluded)
     assert all(excluded.isdisjoint(x['bm']) and x['s'] not in excluded for x in standalone['items'])
     assert len(cat['boards']) == 323 and {(b['source'], b['benchmark']) for b in cat['boards']} == set(entries)
+    if local:
+        assert set(other) == {b['id'] for b in cat['boards']}
+    retained_boards = Counter()
     tally=Counter()
     forbidden=re.compile(r'(?:[?&](?:token|access_token|api_key)=|gh[pousr]_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{25,})')
     for b in cat['boards']:
@@ -75,6 +80,10 @@ def run(public,local=None):
         labels=cat['registry']
         if any(labels.get(str(k),[None,[]])[1] for k in b['items']):tally['protocols_with_ICD']+=1
         spec = policy.loc[entries[b['source'],b['benchmark']]]
+        if spec.name in comparison_only:
+            assert rows and models and all(m[3] > 0 for m in models), b['id']
+            assert all(labels[str(k)][:2] == ['', []] for k in b['items']), b['id']
+            retained_boards[spec.name] += 1
         assert b['text_policy'] == spec.text_policy and b['url'].startswith('https://')
         if spec.text_exclusion_reason: assert not any(data['previews']) and b['url'].startswith('https://')
         questions=[0]*len(models);weights=[0]*len(models);sums=[0.]*len(models)
@@ -126,6 +135,8 @@ def run(public,local=None):
         for j,m in enumerate(models):
             assert weights[j]==m[3] and math.isclose(sums[j]/weights[j],m[2],abs_tol=1e-10),(b['id'],m[0])
         tally['boards']+=1;tally['ranked_entries']+=len(models)
+    assert set(retained_boards) == comparison_only
+    print("Comparison leaderboards for free-text sources:", dict(retained_boards))
     print(json.dumps(dict(tally),indent=2))
     print(f"{stored.item_id.isin(included).sum():,} linked model-item scores on {len(states):,} distinct index items.")
 
